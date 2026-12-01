@@ -5,14 +5,24 @@
 # to support Sphinx automodule autodoc generation for the tcode_api documentation.
 
 from .docs import NamedTags, Tags
-from .enums import GraspType, GripperStateType, PathType, TrajectoryType, WellPartType
+from .enums import (
+    SIDE_TYPES,
+    GraspType,
+    GripperStateType,
+    PathType,
+    SideType,
+    TrajectoryType,
+    WellPartType,
+)
 from .value_with_units import ValueWithUnits
 
 __all__ = [
+    "SIDE_TYPES",
     "GraspType",
     "GripperStateType",
     "NamedTags",
     "PathType",
+    "SideType",
     "Tags",
     "TrajectoryType",
     "ValueWithUnits",

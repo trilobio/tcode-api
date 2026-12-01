@@ -71,3 +71,28 @@ class WellPartType(str, Enum):
 
     e.g. a well with a triangular bottom will have a BOTTOM that is NOT at the lowest point.
     """
+
+
+class SideType(str, Enum):
+    """Side enumeration for fleet connectivity.
+
+    Centralizes the `Side` literal type so all fleet code (models, transform
+    computation, IM-board discovery) shares one definition. The string values
+    match `scheduler/src/problem.py` `Side` and `protocol-designer`'s
+    `scheduler-client.ts` `Side` so all three layers agree on the wire format.
+    """
+
+    POS_Y = "pos_y"
+    """Frame side with the greatest y-value and runs parallel to the X-axis."""
+
+    NEG_Y = "neg_y"
+    """Frame side with the least y-value and runs parallel to the X-axis."""
+
+    NEG_X = "neg_x"
+    """Frame side with the least x-value and runs parallel to the Y-axis."""
+
+    POS_X = "pos_x"
+    """Frame side with the greatest x-value and runs parallel to the Y-axis."""
+
+
+SIDE_TYPES: list[str] = [v.value for v in SideType]

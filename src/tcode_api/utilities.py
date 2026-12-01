@@ -516,3 +516,16 @@ def prompt_accept_deck_layout(script: tc.TCodeScript) -> None:
             return
         else:
             print(f"Bad entry {ans} not in ['y', 'n']")
+
+
+_OPPOSITE: dict[tc.SideType, tc.SideType] = {
+    tc.SideType.POS_Y: tc.SideType.NEG_Y,
+    tc.SideType.NEG_Y: tc.SideType.POS_Y,
+    tc.SideType.POS_X: tc.SideType.NEG_X,
+    tc.SideType.NEG_X: tc.SideType.POS_X,
+}
+
+
+def opposite_side(side: tc.SideType) -> tc.SideType:
+    """Return the side opposite to the given side."""
+    return _OPPOSITE[side]

@@ -44,10 +44,12 @@ from ..schemas.commands import (
     TCode,
 )
 from ..schemas.common import (
+    SIDE_TYPES,
     GraspType,
     GripperStateType,
     NamedTags,
     PathType,
+    SideType,
     Tags,
     TrajectoryType,
     ValueWithUnits,
@@ -155,6 +157,7 @@ __all__ = [
     "RETURN_PIPETTE_TIP_GROUP",
     "RETURN_TOOL",
     "SEND_WEBHOOK",
+    "SIDE_TYPES",
     "SWAP_TO_TOOL",
     "WAIT",
     "AxisAlignedRectangleDescription",
@@ -206,6 +209,7 @@ __all__ = [
     "RobotDescriptor",
     "RoundBottomDescription",
     "RoundBottomDescriptor",
+    "SideType",
     "SingleChannelPipetteDescriptor",
     "TCode",
     "TCodeScript",
