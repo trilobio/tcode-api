@@ -1,9 +1,7 @@
 from abc import ABC
 
-from .....schemas.base.schema_versioned_model.v1 import BaseSchemaVersionedModelV1
-from .....schemas.common.docs import TypeField
+from ..rt_message.v1 import BaseRTMessageV1
 
 
-class BaseRobotSerialCommandV1(BaseSchemaVersionedModelV1, ABC):
-    type: TypeField
+class BaseRobotSerialCommandV1(BaseRTMessageV1, ABC):
     robot_serial: str

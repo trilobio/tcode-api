@@ -1,10 +1,14 @@
 from typing import Literal
 
-from ....schemas.base.schema_versioned_model.v1 import BaseSchemaVersionedModelV1
+from pydantic import Field
+
+from ..base.rt_message.v1 import BaseRTMessageV1
 
 
-class RELEASE_LOCKS(BaseSchemaVersionedModelV1):
+class RELEASE_LOCKS(BaseRTMessageV1):
     type: Literal["RELEASE_LOCKS"] = "RELEASE_LOCKS"
     schema_version: Literal[1] = 1
 
-    robot_serials: list[str]
+    robot_serials: list[str] = Field(
+        description="Serial numbers (not resolved ID's) of robots to unlock"
+    )
