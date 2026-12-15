@@ -1,6 +1,6 @@
 from typing import Literal
 
-from tcode_api.schemas.base.schema_versioned_model.v1 import BaseSchemaVersionedModelV1
+from ....schemas.base.schema_versioned_model.v1 import BaseSchemaVersionedModelV1
 
 
 class RELEASE_LOCKS(BaseSchemaVersionedModelV1):
