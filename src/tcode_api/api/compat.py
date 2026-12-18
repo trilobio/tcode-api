@@ -222,6 +222,9 @@ tcode_api_compat_context = CompatContext(
             "v1.51.0": {
                 "ADD_MODULE": "REGISTER_MODULE",
             },
+            "v1.55.0": {
+                "LocationRelativeToWorld": None,
+            },
         },
     ),
     migration_registry=migration_registry,

@@ -5,6 +5,18 @@ Format: [Semantic Versioning](https://semver.org)
 
 ---
 
+## [1.55.0]
+### Removed
+- **Breaking:** `LocationRelativeToWorld`. A fleet's transform tree has a root per frame, so
+  there's no world frame for it to be relative to. Use `LocationRelativeToRobot`. Migrating a
+  script that has one raises `DeprecatedSchemaError`.
+
+### Changed
+- `scripts/teach_point.py` moves to its taught points with `LocationRelativeToRobot`, which is the
+  frame teach mode reports them in.
+
+---
+
 ## [1.54.1]
 ### Changed
 - Updated `MOVE_GRIPPER` and `GripperStateType` description to say that `WIDTH` mode specifies its width starting from closed. Also add in the nominal 127.5mm fully-closed number.
