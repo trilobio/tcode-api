@@ -5,6 +5,14 @@ Format: [Semantic Versioning](https://semver.org)
 
 ---
 
+## [Unreleased]
+### Added
+- `tcode_api.rt_api`: message schemas for the real-time protocol (see
+  `rt_protocol_design_sketch.md`): robot locks, cartesian jogging, subscribing to events, and
+  `EVT_FTS`.
+
+---
+
 ## [1.54.1]
 ### Changed
 - Updated `MOVE_GRIPPER` and `GripperStateType` description to say that `WIDTH` mode specifies its width starting from closed. Also add in the nominal 127.5mm fully-closed number.
