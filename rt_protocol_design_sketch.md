@@ -24,6 +24,10 @@ Sketch:
     * Data streams:
         * Each client can (un)subscribe to each event message type. E.g. send REQ_SUBSCRIBE("EVT_BAROMETER"), now you'll get EVT_BAROMETERs.
     * If the server doesn't hear any message from a particular client ID for [30 seconds?], it unlocks all robots that it had locked.
+    * A client can optionally set a request to fail if the tcode queues aren't in the state it expected when the request gets to the server.
+        * Implemented using hashes of the queues.
+        * Can choose to use a hash that doesn't change when the servicer pops messages off the head of the queues. E.g. "append these messages, iff the tail is what I think it is, i.e. my previous append worked and nobody else appended anything".
+        * Or can choose to fail if _anything_ changed, e.g. "pause if you're on the command I think you're on; if not, tell me, and I'll re-evaluate".
     * Example requests:
         * REQ_ACQUIRE_ROBOT_LOCKS, REQ_RELEASE_ROBOT_LOCKS
         * REQ_ACQUIRE_TCODE_LOCK, REQ_RELEASE_TCODE_LOCK
