@@ -1,7 +1,5 @@
 New real-time communication protocol between server (equivalent to TCode servicer's web API) and client (e.g. a python script, compare to ./scripts/*.py). Works over socket.io, but this repo doesn't care about that layer, we just want message schemas.
 
-../2tcode-api has an earlier sketch, but I think this architecture is better.
-
 Sketch:
 * Goals:
     * Be as easy to reason about as possible. Keep complexity contained.
@@ -55,7 +53,7 @@ Sketch:
         * You can validate as much TCode as possible at once, so that if something is predictably going to fail, you know ASAP.
         * State is kept as simple as possible. E.g. there aren't two separate TCode queues that mean subtly different things and need different handling.
     * It's deques of TCode command objects, one per robot, duplicated between the server and every client.
-        * We keep them in sync with Some Kind Of Software(tm). Probably hand-rolled. It might use similar request / response architecture under the hood, but from the programmer's PoV on both ends, it should just be a synchronized deque. Contain the complexity!
+        * We keep them in sync with a custom `sync-deque` package. It also uses socket.io under the hood, but apart from opening and closing connections, that should never matter from the user's PoV. Keep the complexity contained!
         * Always refer to commands by ID, not place in queue.
         * Maybe: send a hash of the queue along with every command. If the hash doesn't match, the server rejects the command, since the client presumably has an out-of-date copy of the queue, and might be wrong about state.
     * Clients can:
@@ -79,5 +77,9 @@ Sketch:
 * Eventually, we'll want ways to observe and modify servicer state, e.g. for recovering failed protocols, but that's for the future. Hopefully this design at least doesn't get in the way of that.
 
 
-
+First steps:
+* Implement sensor feedback, compatible with current TCode API.
+    * In Aceta, start with `dev/real_time_jog` branch for the socket.io connection infrastructure and locking, but strip out everything that's for the first rt protocol design.
+    * Write EVT_FTS, and the cmd+resp for subscribing to a stream.
+    * Write a Python program that repeatedly picks up a plate, until the FTS hits some threshold (plate too light), then pauses the servicer. Uses the same old tcode API that the scripts in `tcode-api/scripts` use, for everything except data feedback.
 
