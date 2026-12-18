@@ -266,7 +266,9 @@ class TestRegisterModule(unittest.TestCase):
             "schema_version": 2,
             "id": "magdeck-1",
             "description": self._description().model_dump(),
-            "location": tc.LocationRelativeToWorld(matrix=identity_transform()).model_dump(),
+            "location": tc.LocationRelativeToCurrentPosition(
+                matrix=identity_transform()
+            ).model_dump(),
         }
         with self.assertRaises(ValueError):
             tc.REGISTER_MODULE.model_validate(payload)

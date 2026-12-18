@@ -10,7 +10,7 @@ import logging
 import unittest
 from pathlib import Path
 
-from py_organelles.schema_versioning import resolve_api_profile
+from py_organelles.schema_versioning import DeprecatedSchemaError, resolve_api_profile
 from pydantic import ValidationError
 
 import tcode_api.api as tc  # This import allows us to test what a "customer" who imports TCode would see
@@ -471,6 +471,37 @@ class TestRealNestedMigration(unittest.TestCase):
             description.schema_version, 4
         )  # NOTE: Bump this when you bump the schema version of TrashDescription
         self.assertFalse(description.pinchable)
+
+
+class TestLocationRelativeToWorldRemoved(unittest.TestCase):
+    """LocationRelativeToWorld was removed in v1.55.0: a fleet has no world frame. Written by Claude."""
+
+    _MOVE = {
+        "type": "MOVE_TO_LOCATION",
+        "schema_version": 2,
+        "robot_id": "test-robot-id",
+        "location": {
+            "type": "LocationRelativeToWorld",
+            "schema_version": 1,
+            "matrix": identity_transform(),
+        },
+    }
+
+    def test_not_in_profile(self) -> None:
+        self.assertIn(
+            "LocationRelativeToWorld", resolve_api_profile("v1.54.1", tcode_api_compat_context)
+        )
+        self.assertNotIn(
+            "LocationRelativeToWorld", resolve_api_profile("v1.55.0", tcode_api_compat_context)
+        )
+
+    def test_migrating_raises(self) -> None:
+        with self.assertRaises(DeprecatedSchemaError):
+            migrate_data_to_latest(data=self._MOVE)
+
+    def test_doesnt_validate(self) -> None:
+        with self.assertRaises(ValidationError):
+            tc.MOVE_TO_LOCATION.model_validate(self._MOVE)
 
 
 class TestReadAndMigrateScript(unittest.TestCase):

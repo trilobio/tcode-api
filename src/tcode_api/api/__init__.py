@@ -118,7 +118,6 @@ from ..schemas.location import (
     LocationRelativeToCurrentPosition,
     LocationRelativeToLabware,
     LocationRelativeToRobot,
-    LocationRelativeToWorld,
 )
 from ..schemas.pipette_tip_layout import PipetteTipLayout
 from ..schemas.script import Metadata, TCodeScript
@@ -188,7 +187,6 @@ __all__ = [
     "LocationRelativeToCurrentPosition",
     "LocationRelativeToLabware",
     "LocationRelativeToRobot",
-    "LocationRelativeToWorld",
     "Metadata",
     "ModuleDescription",
     "ModuleDescriptor",
