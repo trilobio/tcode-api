@@ -258,14 +258,14 @@ class TCodeServicerClient:
         )
         rsp.raise_for_status()
 
-    def teach_point(self, robot_id: str) -> Matrix:
+    def teach_point(self, robot_id: str, start_in_jog_mode: bool = False) -> Matrix:
         """TUI-based tool to teach a point for the specified robot.
 
         J1, J3, and J4 go limp.
 
-        J2 starts in zero-G mode, where it can be moved by hand. Press spacebar to switch between
-        zero-G mode and jog (position) mode, where you can jog up and down with `w` and `s`. (`w`
-        and `s` also enter jog mode, for convenience.)
+        J2 starts in zero-G mode, where it can be moved by hand, unless `start_in_jog_mode`. Press
+        spacebar to switch between zero-G mode and jog (position) mode, where you can jog up and
+        down with `w` and `s`. (`w` and `s` also enter jog mode, for convenience.)
 
         If the robot doesn't support torque mode, then you only get position mode (and spacebar does
         nothing). In addition, the robot will respond to vertical force on the FTS and jog up and
@@ -278,6 +278,7 @@ class TCodeServicerClient:
 
         :param robot_id: The ID of the robot to teach the point for.
             Use the ADD_ROBOT command to set the robot ID.
+        :param start_in_jog_mode: Start with J2 in jog mode rather than zero-G mode.
 
         :return: The matrix representing the taught point.
         """
@@ -285,11 +286,11 @@ class TCodeServicerClient:
         jog_message = "Jog mode - press spacebar to switch to zero-G mode"
         transform: Matrix | None = None
         try:
-            j2_position_mode = False
+            j2_position_mode = start_in_jog_mode
             supports_torque_mode = self._enter_teach_mode(robot_id, j2_position_mode)
             if supports_torque_mode:
                 print("Teach mode - `w`/`s` jog up/down, `q` or `esc` to finish")
-                print(zero_g_message)
+                print(jog_message if j2_position_mode else zero_g_message)
             else:
                 print("Manual Jog Controls (w|s = up|down)\nw|s|q")
             while True:

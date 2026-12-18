@@ -26,10 +26,14 @@ from tcode_api.utilities import generate_id
 @plac.annotations(
     servicer_url=servicer_url_annotation,
     robot_sn=robot_serial_number_annotation,
+    jog=plac.Annotation(
+        "Start teaching in jog mode rather than zero-G mode", kind="flag", abbrev="j"
+    ),
 )
 def main(
     servicer_url: str = DEFAULT_SERVICER_URL,
     robot_sn: str | None = None,
+    jog: bool = False,
 ) -> None:
     """CLI for the teach_point example script. See module docstring for full documentation."""
     script = tc.TCodeScript.new(
@@ -49,9 +53,9 @@ def main(
 
     client = TCodeServicerClient(servicer_url=servicer_url)
     client.run_script(script)
-    tf_a = client.teach_point(robot_id)
+    tf_a = client.teach_point(robot_id, start_in_jog_mode=jog)
     print(tf_a)
-    tf_b = client.teach_point(robot_id)
+    tf_b = client.teach_point(robot_id, start_in_jog_mode=jog)
     print(tf_b)
 
     script_b = tc.TCodeScript.new(

@@ -3,51 +3,77 @@ New real-time communication protocol between server (equivalent to TCode service
 ../2tcode-api has an earlier sketch, but I think this architecture is better.
 
 Sketch:
-* Message types are defined by schemas, like tcode.
-    * Unlike tcode, there's no migration. Client and server must run the same version. We still include versions so that the error msgs make a little more sense.
-* Each message only goes in one direction (server->client or client->server).
-* Three categories:
-    * Requests go from client to server. E.g. "run tcode command", "acquire robot locks", "subscribe to barometer data stream".
-    * Responses go from server to client. Each request gets exactly one response, once the request is finished. For example, a request to run a tcode command returns a response once that tcode command has finished executing.
-    * Events go from server to client. No response required. E.g. get user input, report an error, sensor data.
-* Data streams:
-    * Some types of reading gets their own stream, which the client can (un)subscribe to. E.g. "barometer data reading".
-    * There's a soft guarantee that clients won't get a ton of event traffic unless they subscribe to sensors.
-* All contain timestamps. Important for lining readings up with tcode.
-* If the server doesn't hear any message from a particular client ID for [30 seconds?], it unlocks all robots that it had locked. I think this is actually the only is-client-connected state we have to track.
-* TCode is always streamed.
-    * There's no concept of "scheduled". You can't pause or unpause. Only send commands when you want them to happen!
-    * If you wanna start a script and then put your laptop to sleep, you do this by uploading a .tc to the web UI, which is running on the fleet controller. You press start, it starts streaming commands to the servicer.
-    * There's no requirement to wait for the response before sending the next request.
-        * This way, when we're running a bunch of fast tcode commands, we don't have to wait many round*trips.
-        * Of course, the client is taking the risk that if command N fails, commands N+1 thru N+M will still try to run. If the failure was visible to the servicer, they'll all fail with "servicer stopped" or similar. If not (e.g. failed to aspirate liquid), they'll run as usual.
-    * You can `REQ_ESTOP` to stop in*flight commands, but obv not intended to be the normal path.
-* Eventually, multiple clients can run tcode at the same time.
-    * I think it kinda almost works, with some problems:
-        * One servicer error stops everyone.
-        * Race conditions e.g. between CREATE_LABWARE and ADD_LABWARE.
-        * user_input_request either goes to everyone or needs to get routed.
-    * In the short term, just trust that people won't do this. 
-* Requests:
-    * REQ_RUN_TCODE_CMD, containing an entire tcode command inside it.
-    * REQ_ACQUIRE_ROBOT_LOCKS, REQ_RELEASE_ROBOT_LOCKS
-    * REQ_JOG_CARTESIAN
-    * REQ_SUBSCRIBE, REQ_UNSUBSCRIBE
-        * Takes event type as an argument
-    * REQ_CLEAR_ERROR, with some kind of ID to identify the error. REQ_CLEAR_ALL_ERRORS would be a good 80/20 early on.
-    * REQ_ESTOP
-        * Only functional once we have digital e-stops.
-        * Not intended for "normal" use.
-    * REQ_HEARTBEAT. "Hey server, I have nothing to say, but I'm still here, don't free my locks"
-    * Some stuff to get robot ID's and fleet geometry; I think the UI <-> tcode servicer currently do a kind of hacky version of this.
-    * etc.
-* Responses:
-    * RESP_TCODE_CMD, containing the command ID (so you can tell which goes with which), command type (e.g. "ADD_LABWARE"), boolean success, error string.
-    * Most tcode commands just respond with a RESP_TCODE_CMD, since most only need to return that info. Some have their own subclasses, e.g. RESP_MOVE_GRIPPER might have some data about how much force the gripper feels, and whether or not it was a successful grab.
-    * RESP_USER_INPUT_REQUEST
-    * etc.
-* Events:
-    * EVT_SERVER_ERROR
-    * EVT_BAROMETER, which might carry one or eight readings, and probably also carries pipette ID, even though technically that's derivable from other info.
-    * EVT_FTS, raw force-torque sensor data.
-    * etc.
+* Goals:
+    * Be as easy to reason about as possible. Keep complexity contained.
+    * Add the ability of an arbitrary client, e.g. a customer-written Python script, to branch and/or pause on sensor data.
+    * When the BS Compiler is ready, make it easy for it to do what it needs.
+    * Keep as much validation as possible.
+    * Not trying to define every edge case here, but this at least shouldn't have visible edge cases that can't be resolved by Doing Engineering.
+* Two kinds of communication: messages, and the TCode queues.
+* Messages:
+    * Messages have schemas, like TCode commands, though we don't try to migrate them.
+    * Don't worry about transport layer @ this point. Probably this will be over socket.io, but anything that can carry JSON will work.
+    * Three categories:
+        * Requests are unsolicited. E.g. "acquire robot locks", "subscribe to barometer data stream".
+        * Responses correspond to a single request. E.g. MSG_ACQUIRE_ROBOT_LOCKS -> RESP_ACQUIRE_ROBOT_LOCKS, saying whether or not it succeeded. Not every request demands a response.
+        * Events are organized in streams, and never require responses. You only get events that you've subscribed to.
+    * All three types can be sent in either direction. Probably each message type will only go in one direction, but we don't enforce that at the schema level.
+    * All contain timestamps.
+        * Whichever machine sends the message uses its clock to write the timestamp. If clock skew becomes problematic, we'll adjust the clocks.
+    * They probably also have the ID of the currently-executing TCode command, if any.
+    * Data streams:
+        * Each client can (un)subscribe to each event message type. E.g. send REQ_SUBSCRIBE("EVT_BAROMETER"), now you'll get EVT_BAROMETERs.
+    * If the server doesn't hear any message from a particular client ID for [30 seconds?], it unlocks all robots that it had locked.
+    * Example requests:
+        * REQ_ACQUIRE_ROBOT_LOCKS, REQ_RELEASE_ROBOT_LOCKS
+        * REQ_ACQUIRE_TCODE_LOCK, REQ_RELEASE_TCODE_LOCK
+        * REQ_UNPAUSE_TCODE, requiring the tcode lock
+        * REQ_JOG_CARTESIAN, requiring a robot lock
+        * REQ_SUBSCRIBE, REQ_UNSUBSCRIBE
+            * Takes event type as an argument
+        * REQ_CLEAR_ERROR, with some kind of ID to identify the error. REQ_CLEAR_ALL_ERRORS would be a good 80/20 early on.
+        * REQ_ESTOP, only functional once we have digital e-stops.
+        * REQ_HEARTBEAT. "Hey server, I have nothing to say, but I'm still here, don't free my locks"
+        * Some stuff to get robot ID's and fleet geometry; I think the UI <-> TCode servicer currently do a kind of hacky version of this.
+        * REQ_USER_INPUT, server to all clients. Or maybe this should be an event stream, so each client can choose whether to subscribe?
+    * Example responses:
+        * RESP_ACQUIRE_ROBOT_LOCKS, "success" or "someone has them locked" or "I don't know that ID".
+        * RESP_USER_INPUT, client to server, "yes" or "no".
+    * Example event streams:
+        * EVT_TCODE_EXECUTED
+        * EVT_GRIPPER. One msg per grip operation. How much force the gripper feels, where it stopped, etc. 
+        * EVT_SERVER_ERROR
+        * EVT_BAROMETER, which might carry one or eight readings, and probably also carries pipette ID, even though technically that's derivable from other info.
+        * EVT_FTS, raw force-torque sensor data.
+* TCode queues:
+    * The goal is to achieve all three of:
+        * Flow control is easy. You can use a real language, pull data from wherever, etc.
+        * You can validate as much TCode as possible at once, so that if something is predictably going to fail, you know ASAP.
+        * State is kept as simple as possible. E.g. there aren't two separate TCode queues that mean subtly different things and need different handling.
+    * It's deques of TCode command objects, one per robot, duplicated between the server and every client.
+        * We keep them in sync with Some Kind Of Software(tm). Probably hand-rolled. It might use similar request / response architecture under the hood, but from the programmer's PoV on both ends, it should just be a synchronized deque. Contain the complexity!
+        * Always refer to commands by ID, not place in queue.
+        * Maybe: send a hash of the queue along with every command. If the hash doesn't match, the server rejects the command, since the client presumably has an out-of-date copy of the queue, and might be wrong about state.
+    * Clients can:
+        * Append to the queue (idempotent, since commands have IDs).
+        * Remove instructions from the tail of the queue ("remove command $ID and all following commands").
+    * When you append to a queue, the servicer validates and schedules the commands, using existing code.
+        * If validation fails, the command doesn't get appended.
+        * This supports current use-cases: just queue the whole .tc file before starting.
+        * This supports frequent branching: you can queue one or two instructions at a time, while the servicer is running.
+        * Also supports validating long chunks of TCode that _might_ branch but probably won't, e.g. a hundred pipette operations each of which has a 1/1000 chance of failing.  The client (e.g. customer-written Python script) is watching the EVT_BAROMETER stream, and if it looks wrong, it pauses the servicer, clears the queue, adds some recovery instructions, and unpauses.
+    * Synchronizing btwn robots is achieved with `depends_on` / `sync_group`, as it is now.
+    * For now, have one global lock for editing any of them. Theoretically we could break them up and/or use the robot locks for this later.
+        * See "Locking" in https://app.notion.com/p/TCode-Service-v2-Sketch-402fdaf821118051b23bc28f6d2b884f . I think it _mostly_ but not _totally_ still applies.
+        * Unpausing also requires the lock, probably. Pausing does not. I'll have to think about error recovery.
+    * You can (un)pause execution of tcode with requests.
+    * While execution is unpaused, the servicer iterates:
+        * Pop top instruction from queue.
+        * Try to execute it.
+        * Send out the success or failure on the EVT_TCODE_EXECUTED stream.
+    * Maybe there's a second queue of finished TCode, so that a client that connects can see whether the robot is mid-protocol or whatever.
+* Eventually, we'll want ways to observe and modify servicer state, e.g. for recovering failed protocols, but that's for the future. Hopefully this design at least doesn't get in the way of that.
+
+
+
+
