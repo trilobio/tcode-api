@@ -117,7 +117,8 @@ class EVT_TCODE_EXECUTED(_BaseRTMessage):
 
     A command that fails stays at the head of its queue, so if the servicer is unpaused, it runs
     again, and there's another of these for it. Fleet-level commands, e.g. ADD_ROBOT, take effect
-    when they're scheduled, and never get one.
+    when they're scheduled, so they get theirs then, even while paused, and possibly before
+    commands that were scheduled earlier but haven't run yet.
     """
 
     type: Literal["EVT_TCODE_EXECUTED"] = "EVT_TCODE_EXECUTED"
