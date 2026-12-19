@@ -16,6 +16,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
+from tcode_api.error import ExecutionCode
 from tcode_api.types import CommandID, Matrix
 
 
@@ -76,7 +77,7 @@ class RESP_JOG_CARTESIAN(_BaseRTResponse):
     warning: str | None = None
 
 
-EventType = Literal["EVT_FTS"]
+EventType = Literal["EVT_FTS", "EVT_TCODE_EXECUTED", "EVT_SERVER_ERROR"]
 
 
 class REQ_SUBSCRIBE(_BaseRTMessage):
@@ -111,6 +112,30 @@ class EVT_FTS(_BaseRTMessage):
     )
 
 
+class EVT_TCODE_EXECUTED(_BaseRTMessage):
+    """The servicer ran a TCode command, or tried to.
+
+    A command that fails stays at the head of its queue, so if the servicer is unpaused, it runs
+    again, and there's another of these for it. Fleet-level commands, e.g. ADD_ROBOT, take effect
+    when they're scheduled, and never get one.
+    """
+
+    type: Literal["EVT_TCODE_EXECUTED"] = "EVT_TCODE_EXECUTED"
+    tcode_command_id: CommandID
+    ok: bool
+    error: str | None = Field(default=None, description="Why the command failed, if it did.")
+
+
+class EVT_SERVER_ERROR(_BaseRTMessage):
+    """The servicer hit an error, and paused the fleet."""
+
+    type: Literal["EVT_SERVER_ERROR"] = "EVT_SERVER_ERROR"
+    code: ExecutionCode
+    message: str
+    robot_serial: str | None = Field(description="The robot it happened on, if any.")
+    tcode_command_id: CommandID | None = Field(description="The command that was running, if any.")
+
+
 RTMessage = Annotated[
     REQ_ACQUIRE_ROBOT_LOCKS
     | RESP_ACQUIRE_ROBOT_LOCKS
@@ -121,6 +146,8 @@ RTMessage = Annotated[
     | REQ_SUBSCRIBE
     | RESP_SUBSCRIBE
     | RESP_INVALID_REQUEST
-    | EVT_FTS,
+    | EVT_FTS
+    | EVT_TCODE_EXECUTED
+    | EVT_SERVER_ERROR,
     Field(discriminator="type"),
 ]

@@ -115,7 +115,7 @@ def main(
     client = TCodeServicerClient(
         servicer_url=servicer_url,
     )
-    client.run_script(script, batch_process=True, enable_socketio_user_input=False)
+    client.run_script(script, batch_process=True)
 
 
 if __name__ == "__main__":

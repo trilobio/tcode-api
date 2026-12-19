@@ -7,15 +7,32 @@ import unittest
 
 import pydantic
 
-from tcode_api.rt_api import EVT_FTS, REQ_SUBSCRIBE, RTMessage
+from tcode_api.error import ExecutionCode
+from tcode_api.rt_api import EVT_FTS, EVT_SERVER_ERROR, EVT_TCODE_EXECUTED, REQ_SUBSCRIBE, RTMessage
 
 _adapter: pydantic.TypeAdapter[RTMessage] = pydantic.TypeAdapter(RTMessage)
 
 
 class TestRTMessage(unittest.TestCase):
     def test_round_trip_through_json(self) -> None:
-        msg = EVT_FTS(robot_serial="T0001", values=(1.0, 2.0, 3.0), tcode_command_id=None)
-        self.assertEqual(_adapter.validate_python(msg.model_dump(mode="json")), msg)
+        msgs = [
+            EVT_FTS(robot_serial="T0001", values=(1.0, 2.0, 3.0), tcode_command_id=None),
+            EVT_TCODE_EXECUTED(tcode_command_id="abc", ok=False, error="oops"),
+            EVT_SERVER_ERROR(
+                code=ExecutionCode.ROBOT_ESTOPPED,
+                message="estopped",
+                robot_serial="T0001",
+                tcode_command_id="abc",
+            ),
+        ]
+        for msg in msgs:
+            with self.subTest(msg.type):
+                self.assertEqual(_adapter.validate_python(msg.model_dump(mode="json")), msg)
+
+    def test_subscribe_to_each_event_type(self) -> None:
+        for event_type in ("EVT_FTS", "EVT_TCODE_EXECUTED", "EVT_SERVER_ERROR"):
+            msg = REQ_SUBSCRIBE(event_type=event_type)
+            self.assertEqual(_adapter.validate_python(msg.model_dump(mode="json")), msg)
 
     def test_unknown_event_type_is_rejected(self) -> None:
         with self.assertRaises(pydantic.ValidationError):
