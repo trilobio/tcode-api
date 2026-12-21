@@ -95,7 +95,7 @@ Second step:
 Done, but not tested.
 
 Third step:
-* SiLA passthrough.
+* SiLA passthrough.  See sila_passthrough_design_sketch.md.
     * All encapsulated in requests+responses and event streams.
     * Test against the official SiLA interoperability test server.
     * Test against the microbalance.
