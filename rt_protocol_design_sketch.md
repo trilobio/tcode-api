@@ -37,10 +37,9 @@ Sketch:
         * REQ_ESTOP, only functional once we have digital e-stops.
         * REQ_HEARTBEAT. "Hey server, I have nothing to say, but I'm still here, don't free my locks"
         * Some stuff to get robot ID's and fleet geometry; I think the UI <-> TCode servicer currently do a kind of hacky version of this.
-        * REQ_USER_INPUT, server to all clients. Or maybe this should be an event stream, so each client can choose whether to subscribe?
     * Example responses:
+        * RESP_HEARTBEAT, basically an empty message.
         * RESP_ACQUIRE_ROBOT_LOCKS, "success" or "someone has them locked" or "I don't know that ID".
-        * RESP_USER_INPUT, client to server, "yes" or "no".
     * Example event streams:
         * EVT_TCODE_EXECUTED
         * EVT_GRIPPER. One msg per grip operation. How much force the gripper feels, where it stopped, etc. 
@@ -52,10 +51,14 @@ Sketch:
         * Flow control is easy. You can use a real language, pull data from wherever, etc.
         * You can validate as much TCode as possible at once, so that if something is predictably going to fail, you know ASAP.
         * State is kept as simple as possible. E.g. there aren't two separate TCode queues that mean subtly different things and need different handling.
-    * It's deques of TCode command objects, one per robot, duplicated between the server and every client.
+    * It's deques of TCode command objects, one per robot or integrated device, duplicated between the server and every client.
         * We keep them in sync with a custom `sync-deque` package. It also uses socket.io under the hood, but apart from opening and closing connections, that should never matter from the user's PoV. Keep the complexity contained!
         * Always refer to commands by ID, not place in queue.
         * Maybe: send a hash of the queue along with every command. If the hash doesn't match, the server rejects the command, since the client presumably has an out-of-date copy of the queue, and might be wrong about state.
+        * These should be _very similar_ to the internal queues in the TCode servicer. Maybe even the same objects?
+        * Queues for robots get created when we create the robot. Queues for integrated devices get created when we first run a command with `module_id = [that device ID]`. This is how the servicer does it, so we'll mimic that.
+        * Fleet-level commands (no robot ID, e.g. ADD_ROBOT, ADD_LABWARE) would go in a fleet-wide queue. But currently, Aceta's scheduler executes them at schedule time, even while paused, and possibly before earlier-scheduled robot commands. So a fleet-wide queue would always be empty.
+            * I think this is actually poor design in Aceta, so we may fix it at some point, but not today.
     * Clients can:
         * Append to the queue (idempotent, since commands have IDs).
         * Remove instructions from the tail of the queue ("remove command $ID and all following commands").
@@ -75,11 +78,27 @@ Sketch:
         * Send out the success or failure on the EVT_TCODE_EXECUTED stream.
     * Maybe there's a second queue of finished TCode, so that a client that connects can see whether the robot is mid-protocol or whatever.
 * Eventually, we'll want ways to observe and modify servicer state, e.g. for recovering failed protocols, but that's for the future. Hopefully this design at least doesn't get in the way of that.
+* The current user_input_request y/n prompt is only used for manually calibrating labware with an 8ch pipette, which is no longer used, so we can get rid of it.
 
 
-First steps:
+First step:
 * Implement sensor feedback, compatible with current TCode API.
     * In Aceta, start with `dev/real_time_jog` branch for the socket.io connection infrastructure and locking, but strip out everything that's for the first rt protocol design.
     * Write EVT_FTS, and the cmd+resp for subscribing to a stream.
     * Write a Python program that repeatedly picks up a plate, until the FTS hits some threshold (plate too light), then pauses the servicer. Uses the same old tcode API that the scripts in `tcode-api/scripts` use, for everything except data feedback.
+Done!
 
+Second step:
+* Get rid of manual 8ch pipette labware calibration, and user_input_request.
+* Add EVT_TCODE_EXECUTED.
+* Add EVT_SERVER_ERROR.
+Done, but not tested.
+
+Third step:
+* SiLA passthrough.
+    * All encapsulated in requests+responses and event streams.
+    * Test against the official SiLA interoperability test server.
+    * Test against the microbalance.
+
+Fourth step:
+* New TCode queues. The ability to validate, schedule, and run TCode using only socket.io.
