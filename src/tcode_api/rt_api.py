@@ -77,7 +77,7 @@ class RESP_JOG_CARTESIAN(_BaseRTResponse):
     warning: str | None = None
 
 
-EventType = Literal["EVT_FTS", "EVT_TCODE_EXECUTED", "EVT_SERVER_ERROR"]
+EventType = Literal["EVT_FTS", "EVT_JOINT_POSITIONS", "EVT_TCODE_EXECUTED", "EVT_SERVER_ERROR"]
 
 
 class REQ_SUBSCRIBE(_BaseRTMessage):
@@ -107,6 +107,19 @@ class EVT_FTS(_BaseRTMessage):
     type: Literal["EVT_FTS"] = "EVT_FTS"
     robot_serial: str
     values: tuple[float, float, float] = Field(description="Raw (Vout0, Vout1, Vout2).")
+    tcode_command_id: CommandID | None = Field(
+        description="The command at the head of the robot's queue: the one running, unless paused."
+    )
+
+
+class EVT_JOINT_POSITIONS(_BaseRTMessage):
+    """One reading of a robot's joint positions."""
+
+    type: Literal["EVT_JOINT_POSITIONS"] = "EVT_JOINT_POSITIONS"
+    robot_serial: str
+    joint_positions: tuple[float, float, float, float] = Field(
+        description="(J1 rad, J2 m, J3 rad, J4 rad), in the joint space MOVE_TO_JOINT_POSE uses."
+    )
     tcode_command_id: CommandID | None = Field(
         description="The command at the head of the robot's queue: the one running, unless paused."
     )
@@ -148,6 +161,7 @@ RTMessage = Annotated[
     | RESP_SUBSCRIBE
     | RESP_INVALID_REQUEST
     | EVT_FTS
+    | EVT_JOINT_POSITIONS
     | EVT_TCODE_EXECUTED
     | EVT_SERVER_ERROR,
     Field(discriminator="type"),

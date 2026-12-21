@@ -9,7 +9,7 @@ Format: [Semantic Versioning](https://semver.org)
 ### Added
 - `tcode_api.rt_api`: message schemas for the real-time protocol (see
   `rt_protocol_design_sketch.md`): robot locks, cartesian jogging, subscribing to events,
-  `EVT_FTS`, `EVT_TCODE_EXECUTED`, and `EVT_SERVER_ERROR`.
+  `EVT_FTS`, `EVT_JOINT_POSITIONS`, `EVT_TCODE_EXECUTED`, and `EVT_SERVER_ERROR`.
 
 ### Removed
 - `TCodeServicerClient` no longer answers the servicer's `user_input_request` y/n prompts, and
