@@ -2,7 +2,7 @@
 
 from typing import Annotated, Any, Mapping, MutableMapping, Self, TypeAlias
 
-from pydantic import BaseModel, Field, field_serializer
+from pydantic import BaseModel, Field, field_serializer, model_validator
 
 import tcode_api.api as tc
 from tcode_api.error import TCodeResultReport
@@ -116,17 +116,29 @@ class GetStatusResponse(BaseModel):
 class ScheduleCommandRequest(BaseModel):
     """Request object for the schedule_command endpoint.
 
-    :param command_id: Unique identifier for this scheduled command (envelope-level).
+    ``command_id``, ``depends_on`` and ``sync_group`` are deprecated: set them on the command
+    instead. Any that are set here are copied into ``command``.
+
     :param command: The raw TCode command payload.
-    :param depends_on: Command IDs that must complete before this command executes.
-    :param sync_group: Command IDs of peer commands that must be at the head of their
-        respective robot queues (with satisfied dependencies) before this command proceeds.
+
+    :raises ValueError: If a field is set both here and on the command, to different values.
     """
 
-    command_id: CommandID
+    command_id: CommandID | None = None
     command: RawCommandData
-    depends_on: list[CommandID] = Field(default_factory=list)
-    sync_group: list[CommandID] = Field(default_factory=list)
+    depends_on: list[CommandID] | None = None
+    sync_group: list[CommandID] | None = None
+
+    @model_validator(mode="after")
+    def _copy_fields_to_command(self) -> Self:
+        for name in ("command_id", "depends_on", "sync_group"):
+            value = getattr(self, name)
+            if value is None:
+                continue
+            if self.command.get(name, value) != value:
+                raise ValueError(f"Conflicting {name}: {value} vs {self.command[name]} on command")
+            self.command = {**self.command, name: value}
+        return self
 
 
 class ScheduleCommandResponse(BaseModel):
