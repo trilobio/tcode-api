@@ -38,7 +38,8 @@ _default_servicer_url = "http://localhost:8002"
 def _make_schedule_request(command: tc.TCode) -> ScheduleCommandRequest:
     """Wrap a command for scheduling.
 
-    The fields other than ``command`` are deprecated, but older servicers only read those.
+    `command_id`, `depends_on`, and `sync_group` are now inside `command`, but older servicers will
+    only read them on the outside, so include both just in case.
     """
     return ScheduleCommandRequest(
         command_id=command.command_id,
@@ -49,20 +50,27 @@ def _make_schedule_request(command: tc.TCode) -> ScheduleCommandRequest:
 
 
 def _with_fresh_command_ids(commands: Sequence[tc.TCode]) -> list[tc.TCode]:
-    """Copy commands, giving each a new ID, and translating their references to each other.
+    """Give a list of commands fresh ID's. Also updates references to each other (depends_on, etc.).
 
     This lets a script run twice on one servicer, which doesn't accept a repeated ID.
+
+    Commands with duplicate ID's are allowed, as long as nobody depends_on them etc. That way, a
+    human copy-pasting chunks of .tc doesn't have to update or delete the ID's.
 
     :raises ValueError: If a command refers to an ID that isn't in exactly one of the commands.
     """
     new_ids = [generate_id() for _ in commands]
-    counts = Counter(command.command_id for command in commands)
+    # Track how many commands use each ID, so we can fail if there are duplicates and something
+    # referes to the ID.
+    num_commands_with_id = Counter(command.command_id for command in commands)
     translation = {c.command_id: new_id for c, new_id in zip(commands, new_ids, strict=True)}
 
     def translate(ids: list[CommandID]) -> list[CommandID]:
+        """Translate a reference (depends_on or similar) to the corresponding new ID."""
         for id in ids:
-            if counts[id] != 1:
-                raise ValueError(f"Expected one command with ID {id}, found {counts[id]}")
+            count = num_commands_with_id[id]
+            if count != 1:
+                raise ValueError(f"Expected one command with ID {id}, found {count}")
         return [translation[id] for id in ids]
 
     # If you add another field that refers to a command ID, translate it here too.
