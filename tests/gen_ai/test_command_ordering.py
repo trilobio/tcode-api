@@ -7,8 +7,6 @@ import typing
 import unittest
 from unittest import mock
 
-from pydantic import ValidationError
-
 import tcode_api.api as tc
 from tcode_api.api.compat import load_api_object
 from tcode_api.schemas.commands.base.tcode_command.v1 import BaseTCodeCommandV1
@@ -63,10 +61,10 @@ class TestScheduleCommandRequest(unittest.TestCase):
         data = _comment(depends_on=["b"]).model_dump()
         self.assertEqual(ScheduleCommandRequest(command=data).command, data)
 
-    def test_conflict(self) -> None:
-        data = _comment(depends_on=["b"]).model_dump()
-        with self.assertRaisesRegex(ValidationError, "Conflicting depends_on"):
-            ScheduleCommandRequest(command=data, depends_on=["c"])
+    def test_overrides_command(self) -> None:
+        data = _comment(depends_on=["b"], sync_group=["x"]).model_dump()
+        request = ScheduleCommandRequest(command_id="a", command=data, depends_on=["c"])
+        self.assertEqual(request.command, {**data, "command_id": "a", "depends_on": ["c"]})
 
 
 class TestWithFreshCommandIds(unittest.TestCase):

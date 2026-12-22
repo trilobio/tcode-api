@@ -19,7 +19,7 @@ Format: [Semantic Versioning](https://semver.org)
 
 ### Deprecated
 - `command_id`, `depends_on`, and `sync_group` on `ScheduleCommandRequest`. They're now optional, and
-  are copied to the command. It's an error to set them there and on the command to different values.
+  if set, they override the ones on the command.
 
 ---
 

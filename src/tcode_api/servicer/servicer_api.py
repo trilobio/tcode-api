@@ -117,11 +117,9 @@ class ScheduleCommandRequest(BaseModel):
     """Request object for the schedule_command endpoint.
 
     `command_id`, `depends_on` and `sync_group` are now inside the `command` object, so passing them
-    in here is deprecated, but still works.
+    in here is deprecated, but still works. If set, they override the ones on the command.
 
     :param command: The raw TCode command payload.
-
-    :raises ValueError: If a field is set both here and on the command, to different values.
     """
 
     command_id: CommandID | None = None
@@ -133,11 +131,8 @@ class ScheduleCommandRequest(BaseModel):
     def _copy_fields_to_command(self) -> Self:
         for name in ("command_id", "depends_on", "sync_group"):
             value = getattr(self, name)
-            if value is None:
-                continue
-            if self.command.get(name, value) != value:
-                raise ValueError(f"Conflicting {name}: {value} vs {self.command[name]} on command")
-            self.command = {**self.command, name: value}
+            if value is not None:
+                self.command = {**self.command, name: value}
         return self
 
 
