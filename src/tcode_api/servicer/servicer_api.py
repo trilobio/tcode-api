@@ -116,8 +116,8 @@ class GetStatusResponse(BaseModel):
 class ScheduleCommandRequest(BaseModel):
     """Request object for the schedule_command endpoint.
 
-    ``command_id``, ``depends_on`` and ``sync_group`` are deprecated: set them on the command
-    instead. Any that are set here are copied into ``command``.
+    `command_id`, `depends_on` and `sync_group` are now inside the `command` object, so passing them
+    in here is deprecated. Still, if you do pass them in, they'll overwrite the ones in `command`.
 
     :param command: The raw TCode command payload.
 

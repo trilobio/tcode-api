@@ -496,8 +496,10 @@ class TCodeServicerClient:
         This is a convenience method that combines scheduling, starting execution, and monitoring
         into a single call.
 
-        :param script: The TCode script to run. Its command IDs are only used within the script: each
-            command is scheduled with a newly generated ID.
+        If the script has explicit command ID's, they get replaced, so that you can run the same
+        script multiple times without restarting the servicer. See _with_fresh_command_ids().
+
+        :param script: The TCode script to run.
         :param clean_environment: If True, clear the current schedule, labware, and TCode resolution
             before running the script.
         :param batch_process: If True, schedule commands in batches of 100 to reduce the number of
