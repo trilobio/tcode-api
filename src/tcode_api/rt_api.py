@@ -8,8 +8,8 @@ See rt_protocol_design_sketch.md. There are three kinds of message:
 * Responses (``RESP_*``) each answer one request.
 * Events (``EVT_*``) go only to clients that subscribed to their type with ``REQ_SUBSCRIBE``.
 
-``*_SILA_*`` messages talk to SiLA 2 servers through the servicer; see
-sila_passthrough_design_sketch.md.
+``*_SILA_*`` messages go with the ``SILA_*`` TCode commands, which talk to SiLA 2 servers through the
+servicer; see sila_passthrough_design_sketch.md.
 
 Any of them may go in either direction. Unlike TCode commands, they aren't versioned or migrated.
 """
@@ -80,7 +80,13 @@ class RESP_JOG_CARTESIAN(_BaseRTResponse):
     warning: str | None = None
 
 
-EventType = Literal["EVT_FTS", "EVT_JOINT_POSITIONS", "EVT_TCODE_EXECUTED", "EVT_SERVER_ERROR"]
+EventType = Literal[
+    "EVT_FTS",
+    "EVT_JOINT_POSITIONS",
+    "EVT_TCODE_EXECUTED",
+    "EVT_SERVER_ERROR",
+    "EVT_SILA_RESPONSE",
+]
 
 
 class REQ_SUBSCRIBE(_BaseRTMessage):
@@ -102,6 +108,11 @@ class _BaseSilaMessage(_BaseRTMessage):
     * Infinite and NaN Reals are strings: "inf", "-inf", "nan".
     * Binaries are base64 strings.
     * Dates, Times, and Timestamps are ISO 8601 strings.
+
+    The `data_type` that goes with a value says which SiLA type it is, since e.g. "nan" could be a
+    Real or a String. It's either the name of a basic type, e.g. "Real"; a list of one type, e.g.
+    ["Real"], for a List; or a dict, e.g. {"Mass": "Real"}, for a Structure. An Any is described as
+    whatever it contains. If a List's Anys contain different types, it's ["Any"].
     """
 
     address: str = Field(description="Hostname or IP address, as seen from the servicer.")
@@ -117,28 +128,10 @@ class _BaseSilaMessage(_BaseRTMessage):
 SILA_CLIENT_TIMEOUT_S = 300.0
 
 
-class REQ_SILA_COMMAND(_BaseSilaMessage):
-    """Run a SiLA command."""
-
-    type: Literal["REQ_SILA_COMMAND"] = "REQ_SILA_COMMAND"
-    command: str
-    parameters: dict[str, JsonValue] = Field(default_factory=dict)
-
-
-class RESP_SILA_COMMAND(_BaseRTResponse):
-    """An unobservable command's responses, or an observable command's execution UUID.
-
-    After a "timeout" error, there's no way to find out what the command did.
-    """
-
-    type: Literal["RESP_SILA_COMMAND"] = "RESP_SILA_COMMAND"
-    responses: dict[str, JsonValue] | None = None
-    command_execution_uuid: str | None = Field(
-        default=None, description="For REQ_SILA_SUBSCRIBE, _GET_RESULT, and _CANCEL."
-    )
-    lifetime_s: float | None = Field(
-        default=None,
-        description="How long the UUID is valid for, if limited. EVT_SILA_INFO may update it.",
+class _BaseSilaResponse(_BaseRTResponse):
+    mock: bool = Field(
+        default=False,
+        description="The servicer is in mock mode, so it did nothing, and there's no data.",
     )
 
 
@@ -149,11 +142,12 @@ class REQ_SILA_GET_RESULT(_BaseSilaMessage):
     command_execution_uuid: str
 
 
-class RESP_SILA_GET_RESULT(_BaseRTResponse):
+class RESP_SILA_GET_RESULT(_BaseSilaResponse):
     """If the command isn't finished, the error starts with "CommandExecutionNotFinished"."""
 
     type: Literal["RESP_SILA_GET_RESULT"] = "RESP_SILA_GET_RESULT"
     responses: dict[str, JsonValue] | None = None
+    data_types: dict[str, JsonValue] | None = None
 
 
 class REQ_SILA_CANCEL(_BaseSilaMessage):
@@ -163,20 +157,8 @@ class REQ_SILA_CANCEL(_BaseSilaMessage):
     command_execution_uuid: str
 
 
-class RESP_SILA_CANCEL(_BaseRTResponse):
+class RESP_SILA_CANCEL(_BaseSilaResponse):
     type: Literal["RESP_SILA_CANCEL"] = "RESP_SILA_CANCEL"
-
-
-class REQ_SILA_PROPERTY(_BaseSilaMessage):
-    """Read a SiLA property once."""
-
-    type: Literal["REQ_SILA_PROPERTY"] = "REQ_SILA_PROPERTY"
-    property: str
-
-
-class RESP_SILA_PROPERTY(_BaseRTResponse):
-    type: Literal["RESP_SILA_PROPERTY"] = "RESP_SILA_PROPERTY"
-    value: JsonValue = None
 
 
 SilaEventType = Literal["EVT_SILA_INFO", "EVT_SILA_INTERMEDIATE", "EVT_SILA_PROPERTY"]
@@ -185,9 +167,9 @@ SilaEventType = Literal["EVT_SILA_INFO", "EVT_SILA_INTERMEDIATE", "EVT_SILA_PROP
 class REQ_SILA_SUBSCRIBE(_BaseSilaMessage):
     """Start streaming an observable command's progress, or an observable property's value.
 
-    The stream ends with either an event with finished=True, or an EVT_SILA_ERROR. Unlike
-    REQ_SUBSCRIBE's, it belongs to the connection, so it also ends, silently, if that drops.
-    Subscribing to the same thing again restarts the stream.
+    The stream ends with either an event with finished=True, or an EVT_SILA_ERROR. Like
+    REQ_SUBSCRIBE's, it belongs to the client, not the connection, but it also ends if the client
+    stays disconnected for a few minutes. Subscribing to the same thing again restarts the stream.
     """
 
     type: Literal["REQ_SILA_SUBSCRIBE"] = "REQ_SILA_SUBSCRIBE"
@@ -197,7 +179,7 @@ class REQ_SILA_SUBSCRIBE(_BaseSilaMessage):
     )
 
 
-class RESP_SILA_SUBSCRIBE(_BaseRTResponse):
+class RESP_SILA_SUBSCRIBE(_BaseSilaResponse):
     type: Literal["RESP_SILA_SUBSCRIBE"] = "RESP_SILA_SUBSCRIBE"
 
 
@@ -260,12 +242,51 @@ class EVT_SERVER_ERROR(_BaseRTMessage):
     tcode_command_id: CommandID | None = Field(description="The command that was running, if any.")
 
 
+class EVT_SILA_RESPONSE(_BaseSilaMessage):
+    """What a SiLA server answered to a SILA_COMMAND or SILA_PROPERTY TCode command.
+
+    There's one each time that either runs, even if it fails. It comes at about the same time as the
+    EVT_TCODE_EXECUTED, in either order.
+    """
+
+    type: Literal["EVT_SILA_RESPONSE"] = "EVT_SILA_RESPONSE"
+    tcode_command_id: CommandID
+    ok: bool
+    error: str | None = Field(
+        default=None,
+        description="Why it failed, if it did. After a timeout, the SiLA server may still have run "
+        "the command.",
+    )
+    mock: bool = Field(
+        default=False,
+        description="The servicer is in mock mode, so it did nothing, and there's no data.",
+    )
+    responses: dict[str, JsonValue] | None = Field(
+        default=None,
+        description="An unobservable command's responses, or a property's value, by its name.",
+    )
+    data_types: dict[str, JsonValue] | None = None
+    command_execution_uuid: str | None = Field(
+        default=None,
+        description="Only for observable commands. For REQ_SILA_SUBSCRIBE, _GET_RESULT, and "
+        "_CANCEL.",
+    )
+    lifetime_s: float | None = Field(
+        default=None,
+        description="How long the UUID is valid for, if limited. EVT_SILA_INFO may update it.",
+    )
+
+
 class _BaseSilaEvent(_BaseSilaMessage):
-    """Goes only to the connection that asked for it, with REQ_SILA_SUBSCRIBE."""
+    """Goes only to the client that asked for it, with REQ_SILA_SUBSCRIBE."""
 
     target: str = Field(description="Copied from the REQ_SILA_SUBSCRIBE, as is `feature`.")
     finished: bool = Field(
         default=False, description="The stream is over, and this event carries nothing else."
+    )
+    mock: bool = Field(
+        default=False,
+        description="The servicer is in mock mode, so this is the stream's only event.",
     )
 
 
@@ -288,6 +309,7 @@ class EVT_SILA_INTERMEDIATE(_BaseSilaEvent):
 
     type: Literal["EVT_SILA_INTERMEDIATE"] = "EVT_SILA_INTERMEDIATE"
     responses: dict[str, JsonValue] | None = None
+    data_types: dict[str, JsonValue] | None = None
 
 
 class EVT_SILA_PROPERTY(_BaseSilaEvent):
@@ -295,16 +317,22 @@ class EVT_SILA_PROPERTY(_BaseSilaEvent):
 
     type: Literal["EVT_SILA_PROPERTY"] = "EVT_SILA_PROPERTY"
     value: JsonValue = None
+    data_type: JsonValue = None
 
 
 class EVT_SILA_ERROR(_BaseSilaMessage):
-    """A SiLA stream failed, and is over; or a response was too large to send."""
+    """A SiLA stream failed, and is over; or a response was too large to send.
+
+    If it was the response to a TCode command, this goes to EVT_SILA_RESPONSE's subscribers.
+    """
 
     type: Literal["EVT_SILA_ERROR"] = "EVT_SILA_ERROR"
     event_type: SilaEventType | None = Field(
         default=None, description="Which kind of stream failed, if it was a stream."
     )
-    target: str = Field(description="The stream's target, or the type of the request that failed.")
+    target: str = Field(
+        description="The stream's target, or the type of the request or TCode command."
+    )
     error: str
 
 
@@ -317,14 +345,10 @@ RTMessage = Annotated[
     | RESP_JOG_CARTESIAN
     | REQ_SUBSCRIBE
     | RESP_SUBSCRIBE
-    | REQ_SILA_COMMAND
-    | RESP_SILA_COMMAND
     | REQ_SILA_GET_RESULT
     | RESP_SILA_GET_RESULT
     | REQ_SILA_CANCEL
     | RESP_SILA_CANCEL
-    | REQ_SILA_PROPERTY
-    | RESP_SILA_PROPERTY
     | REQ_SILA_SUBSCRIBE
     | RESP_SILA_SUBSCRIBE
     | RESP_INVALID_REQUEST
@@ -332,6 +356,7 @@ RTMessage = Annotated[
     | EVT_JOINT_POSITIONS
     | EVT_TCODE_EXECUTED
     | EVT_SERVER_ERROR
+    | EVT_SILA_RESPONSE
     | EVT_SILA_INFO
     | EVT_SILA_INTERMEDIATE
     | EVT_SILA_PROPERTY

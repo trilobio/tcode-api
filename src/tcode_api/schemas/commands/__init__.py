@@ -35,6 +35,9 @@ from .retrieve_tool.latest import RETRIEVE_TOOL
 from .return_pipette_tip_group.latest import RETURN_PIPETTE_TIP_GROUP
 from .return_tool.latest import RETURN_TOOL
 from .send_webhook.latest import SEND_WEBHOOK
+from .sila_command.latest import SILA_COMMAND
+from .sila_property.latest import SILA_PROPERTY
+from .sila_wait.latest import SILA_WAIT
 from .swap_to_tool.latest import SWAP_TO_TOOL
 from .union import TCode
 from .wait.latest import WAIT
@@ -71,6 +74,9 @@ __all__ = [
     "RETURN_PIPETTE_TIP_GROUP",
     "RETURN_TOOL",
     "SEND_WEBHOOK",
+    "SILA_COMMAND",
+    "SILA_PROPERTY",
+    "SILA_WAIT",
     "SWAP_TO_TOOL",
     "WAIT",
     "TCode",

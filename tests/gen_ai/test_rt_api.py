@@ -14,8 +14,8 @@ from tcode_api.rt_api import (
     EVT_JOINT_POSITIONS,
     EVT_SERVER_ERROR,
     EVT_SILA_INFO,
+    EVT_SILA_RESPONSE,
     EVT_TCODE_EXECUTED,
-    REQ_SILA_COMMAND,
     REQ_SUBSCRIBE,
     EventType,
     RTMessage,
@@ -38,12 +38,14 @@ class TestRTMessage(unittest.TestCase):
                 robot_serial="T0001",
                 tcode_command_id="abc",
             ),
-            REQ_SILA_COMMAND(
+            EVT_SILA_RESPONSE(
                 address="localhost",
                 port=50052,
                 feature="Balance",
-                command="Tare",
-                parameters={"Nested": {"List": [1, 2.5, None, "x"]}},
+                tcode_command_id="abc",
+                ok=True,
+                responses={"Nested": {"List": [1, 2.5, None, "x"]}},
+                data_types={"Nested": {"List": ["Any"]}},
             ),
             EVT_SILA_INFO(
                 address="localhost", port=50052, feature="Balance", target="uuid", status="running"

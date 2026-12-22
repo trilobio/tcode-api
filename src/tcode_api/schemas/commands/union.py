@@ -49,6 +49,9 @@ from .return_pipette_tip_group.latest import (
 )
 from .return_tool.latest import RETURN_TOOL
 from .send_webhook.latest import SEND_WEBHOOK
+from .sila_command.latest import SILA_COMMAND
+from .sila_property.latest import SILA_PROPERTY
+from .sila_wait.latest import SILA_WAIT
 from .swap_to_tool.latest import SWAP_TO_TOOL
 from .wait.latest import WAIT
 
@@ -85,6 +88,9 @@ TCode = Annotated[
     | RETURN_TOOL
     | SWAP_TO_TOOL
     | SEND_WEBHOOK
+    | SILA_COMMAND
+    | SILA_PROPERTY
+    | SILA_WAIT
     | WAIT,
     Field(discriminator="type", description="Union type of all valid TCode commands."),
 ]
