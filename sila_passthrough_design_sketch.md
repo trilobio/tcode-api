@@ -12,12 +12,13 @@ No locking for now, but we can add it later.
 
 SiLA TCode commands go in module queues. This might mean some REGISTER_MODULEs with null or dummy geometric locations; if this isn't supported, we can add support.
 
-Mock mode sends real SiLA commands. That's to match present SEND_WEBHOOK behavior, and to avoid having to mock an arbitrary SiLA device. In the future, we may add the ability for a customer to define their own dummy server.
+Mock mode:
+* By default, every SiLA command gets a response with no data, and a `mock=True` flag. The script can do with that what it wants.
+* User can write a dummy SiLA server if they want to, and requests will automatically get sent to it when in mock mode. (Lower priority.)
 
 Datatypes:
 * SiLA datatypes are represented as Pydantic JsonValue, except in cases where we know the datatype at writing-schema-time, which is almost none.
-* Use JSON for everything. A float is `{"type": "Real", "value": "3.14"}`. More overhead, but one code-path can now support both simple and complex datatypes.
-* I think the `unitelabs-sila` package does a decent job here?
+* Represent stuff in JSON; see _BaseSilaMessage. Whenever you're sending a SiLA datatype, have an optional `data_type` field, so the sender can specify if it's ambiguous (e.g. float("nan") vs. "nan", or Any).
 * If the SiLA response is too large for socket.io, send a response with ok=False, and an EVT_SILA_ERROR. (If a client->server message is too large, the client's socket.io instance will fail, so it's up to it to catch that.)
 
 Observable commands:
