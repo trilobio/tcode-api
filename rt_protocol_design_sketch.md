@@ -15,7 +15,8 @@ Sketch:
         * Requests are unsolicited. E.g. "acquire robot locks", "subscribe to barometer data stream".
         * Responses correspond to a single request. E.g. MSG_ACQUIRE_ROBOT_LOCKS -> RESP_ACQUIRE_ROBOT_LOCKS, saying whether or not it succeeded. Not every request demands a response.
         * Events are organized in streams, and never require responses. You only get events that you've subscribed to.
-    * All three types can be sent in either direction. Probably each message type will only go in one direction, but we don't enforce that at the schema level.
+    * REQ and RESP can go in either direction. EVT only goes from server to client.
+    * All contain UUIDs. REQ and RESP have matching UUIDs.
     * All contain timestamps.
         * Whichever machine sends the message uses its clock to write the timestamp. If clock skew becomes problematic, we'll adjust the clocks.
     * They probably also have the ID of the currently-executing TCode command, if any.
@@ -26,6 +27,12 @@ Sketch:
         * Implemented using hashes of the queues.
         * Can choose to use a hash that doesn't change when the servicer pops messages off the head of the queues. E.g. "append these messages, iff the tail is what I think it is, i.e. my previous append worked and nobody else appended anything".
         * Or can choose to fail if _anything_ changed, e.g. "pause if you're on the command I think you're on; if not, tell me, and I'll re-evaluate".
+    * If a client disconnects and reconnects, it gets all of the RESPs and EVTs that it would have heard in the meanwhile. REQs probably already failed from the server's PoV, so it's on the sender to re-send them.
+        * I think we can rely on every message having a unique ID, and err on the side of re-sending. If you get a second REQ with an ID you've already seen, don't _rerun_ it, but do re-send its RESP.
+        * Inside the server, EVTs are stored in a single linear queue. New msgs get pushed to the top, and old messages eventually get dropped from the bottom, after either every client has heard them or it's getting too big (50MB?).
+        * When a client reconnects, it sends the ID of the last EVT it heard, and the server plays back all after that. The server also says whether it dropped anything in between.
+        * We never stop polling sensors, in case a client reconnects.
+        * The server and client each keep track of REQs they've sent that they haven't heard the RESP to, and may choose to re-send them on reconnect.
     * Example requests:
         * REQ_ACQUIRE_ROBOT_LOCKS, REQ_RELEASE_ROBOT_LOCKS
         * REQ_ACQUIRE_TCODE_LOCK, REQ_RELEASE_TCODE_LOCK
@@ -96,7 +103,6 @@ Done, but not tested.
 
 Third step:
 * SiLA passthrough.  See sila_passthrough_design_sketch.md.
-    * All encapsulated in requests+responses and event streams.
     * Test against the official SiLA interoperability test server.
     * Test against the microbalance.
 
