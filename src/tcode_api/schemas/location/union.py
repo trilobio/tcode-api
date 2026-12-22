@@ -20,9 +20,6 @@ from .location_relative_to_labware.latest import (
 from .location_relative_to_robot.latest import (
     LocationRelativeToRobot,
 )
-from .location_relative_to_world.latest import (
-    LocationRelativeToWorld,
-)
 
 Location = Annotated[
     LocationAsLabwareIndex
@@ -30,8 +27,7 @@ Location = Annotated[
     | LocationRelativeToCurrentPosition
     | LocationRelativeToLabware
     | LocationAsLabwareHolder
-    | LocationRelativeToRobot
-    | LocationRelativeToWorld,
+    | LocationRelativeToRobot,
     Field(
         discriminator="type", description="Union type of all valid TCode Location specifications."
     ),

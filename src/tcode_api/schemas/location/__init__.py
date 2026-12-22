@@ -12,7 +12,6 @@ from .location_relative_to_current_position.latest import (
 )
 from .location_relative_to_labware.latest import LocationRelativeToLabware
 from .location_relative_to_robot.latest import LocationRelativeToRobot
-from .location_relative_to_world.latest import LocationRelativeToWorld
 from .union import Location
 
 __all__ = [
@@ -23,5 +22,4 @@ __all__ = [
     "LocationRelativeToCurrentPosition",
     "LocationRelativeToLabware",
     "LocationRelativeToRobot",
-    "LocationRelativeToWorld",
 ]

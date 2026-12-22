@@ -71,7 +71,7 @@ def main(
     script_b.commands.append(
         tc.MOVE_TO_LOCATION(
             robot_id=robot_id,
-            location=tc.LocationRelativeToWorld(matrix=tf_a),
+            location=tc.LocationRelativeToRobot(robot_id=robot_id, matrix=tf_a),
         )
     )
     script_b.commands.append(
@@ -83,7 +83,7 @@ def main(
     script_b.commands.append(
         tc.MOVE_TO_LOCATION(
             robot_id=robot_id,
-            location=tc.LocationRelativeToWorld(matrix=tf_b),
+            location=tc.LocationRelativeToRobot(robot_id=robot_id, matrix=tf_b),
         )
     )
     script_b.commands.append(

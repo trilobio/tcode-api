@@ -4,6 +4,8 @@ import importlib
 import logging
 import math
 import time
+from collections import Counter
+from collections.abc import Sequence
 from datetime import datetime
 from itertools import batched
 
@@ -23,12 +25,64 @@ from tcode_api.servicer.servicer_api import (
     SerialNumberLookupRequest,
     SerialNumberLookupResponse,
 )
-from tcode_api.types import Matrix
+from tcode_api.types import CommandID, Matrix
 from tcode_api.utilities import format_seconds, generate_id, mm, prompt_accept_deck_layout, rad
 
 _logger = logging.getLogger(__name__)
 
 _default_servicer_url = "http://localhost:8002"
+
+
+def _make_schedule_request(command: tc.TCode) -> ScheduleCommandRequest:
+    """Wrap a command for scheduling.
+
+    `command_id`, `depends_on`, and `sync_group` are now inside `command`, but older servicers will
+    only read them on the outside, so include both just in case.
+    """
+    return ScheduleCommandRequest(
+        command_id=command.command_id,
+        command=command.model_dump(),
+        depends_on=command.depends_on,
+        sync_group=command.sync_group,
+    )
+
+
+def _with_fresh_command_ids(commands: Sequence[tc.TCode]) -> list[tc.TCode]:
+    """Give a list of commands fresh ID's. Also updates references to each other (depends_on, etc.).
+
+    This lets a script run twice on one servicer, which doesn't accept a repeated ID.
+
+    Commands with duplicate ID's are allowed, as long as nobody depends_on them etc. That way, a
+    human copy-pasting chunks of .tc doesn't have to update or delete the ID's.
+
+    :raises ValueError: If a command refers to an ID that isn't in exactly one of the commands.
+    """
+    new_ids = [generate_id() for _ in commands]
+    # Track how many commands use each ID, so we can fail if there are duplicates and something
+    # referes to the ID.
+    num_commands_with_id = Counter(command.command_id for command in commands)
+    translation = {c.command_id: new_id for c, new_id in zip(commands, new_ids, strict=True)}
+
+    def translate(ids: list[CommandID]) -> list[CommandID]:
+        """Translate a reference (depends_on or similar) to the corresponding new ID."""
+        for id in ids:
+            count = num_commands_with_id[id]
+            if count != 1:
+                raise ValueError(f"Expected one command with ID {id}, found {count}")
+        return [translation[id] for id in ids]
+
+    new_commands = []
+    for command, new_id in zip(commands, new_ids, strict=True):
+        # If you add another field that refers to a command ID, translate it here too.
+        update: dict[str, CommandID | list[CommandID]] = {
+            "command_id": new_id,
+            "depends_on": translate(command.depends_on),
+            "sync_group": translate(command.sync_group),
+        }
+        if isinstance(command, tc.SILA_WAIT):
+            update["sila_command_id"] = translate([command.sila_command_id])[0]
+        new_commands.append(command.model_copy(update=update))
+    return new_commands
 
 
 class TCodeServicerClient:
@@ -139,11 +193,10 @@ class TCodeServicerClient:
         )
 
     def schedule_command(
-        self, id: str, command: tc.TCode, tcode_api_version: str | None = None
+        self, command: tc.TCode, tcode_api_version: str | None = None
     ) -> ScheduleCommandResponse:
-        """Append a single TCode command to the end of the current schedule and register it with the provided id.
+        """Append a single TCode command to the end of the current schedule.
 
-        :param id: A unique identifier for the command. References to this command in future calls will use this id.
         :param command: The TCode command to schedule.
         :param tcode_api_version: The version of the TCode API that the command was generated with.
             If not provided, the client's version will be used.
@@ -153,7 +206,7 @@ class TCodeServicerClient:
         tcode_api_version = tcode_api_version or self.tcode_api_version
         rsp = requests.post(
             f"{self.servicer_url}/{tcode_api_version}/schedule_command",
-            json=ScheduleCommandRequest(command_id=id, command=command.model_dump()).model_dump(),
+            json=_make_schedule_request(command).model_dump(),
             timeout=self.timeout,
         )
         if requests.codes.ok != rsp.status_code:
@@ -163,18 +216,18 @@ class TCodeServicerClient:
         return ScheduleCommandResponse.model_validate_json(rsp.text)
 
     def schedule_commands(
-        self, commands: list[tuple[str, tc.TCode]], tcode_api_version: str | None = None
+        self, commands: Sequence[tc.TCode], tcode_api_version: str | None = None
     ) -> list[ScheduleCommandResponse]:
         """Calls schedule_command() endpoint for a list of commands sequentially.
 
-        :param commands: A list of tuples of (id, command) to schedule.
+        :param commands: The commands to schedule.
         :param tcode_api_version: The version of the TCode API that the commands were generated with.
             If not provided, the client's version will be used.
 
         :returns: A list of reports on the attempted scheduling, in the same order as the commands were given. See :py:class:`ScheduleCommandResponse` for details.
         """
         tcode_api_version = tcode_api_version or self.tcode_api_version
-        data = [[id, command.model_dump()] for id, command in commands]
+        data = [_make_schedule_request(command).model_dump() for command in commands]
         rsp = requests.put(
             f"{self.servicer_url}/{tcode_api_version}/schedule_commands",
             json=data,
@@ -239,7 +292,6 @@ class TCodeServicerClient:
                             j2_position_mode = True  # The servicer switches J2 to jog it
                             print(jog_message)
                         self.schedule_command(
-                            id=generate_id(),
                             command=tc.MOVE_TO_JOINT_POSE(
                                 robot_id=robot_id,
                                 joint_positions=[
@@ -382,6 +434,9 @@ class TCodeServicerClient:
         This is a convenience method that combines scheduling, starting execution, and monitoring
         into a single call.
 
+        If the script has explicit command ID's, they get replaced, so that you can run the same
+        script multiple times without restarting the servicer. See _with_fresh_command_ids().
+
         :param script: The TCode script to run.
         :param clean_environment: If True, clear the current schedule, labware, and TCode resolution
             before running the script.
@@ -393,6 +448,8 @@ class TCodeServicerClient:
             expected layout.
         :param resume_from_pause: See `execute_run_loop`.
         """
+        commands = _with_fresh_command_ids(script.commands)
+
         if clean_environment:
             self.clear_schedule()
             self.clear_labware()
@@ -403,12 +460,12 @@ class TCodeServicerClient:
         if prompt_deck_layout:
             prompt_accept_deck_layout(script)
 
-        total_commands = len(script.commands)
+        total_commands = len(commands)
 
         if not batch_process:
-            for i, command in enumerate(script.commands):
+            for i, command in enumerate(commands):
                 _logger.debug("Scheduling C%03d %s", i, command.type)
-                rsp = self.schedule_command(generate_id(), command)
+                rsp = self.schedule_command(command)
                 if not rsp.result.success:
                     msg = f"tcode service schedule_command({command.type}) unsuccessful: {rsp.result.message} (see debug logs for stacktrace)"
                     if rsp.result.details is not None:
@@ -426,14 +483,11 @@ class TCodeServicerClient:
                     flush=True,
                 )
 
-            for batch_index, command_batch in enumerate(batched(script.commands, batch_size)):
-                commands_list = list(command_batch)
-                scheduled_count = batch_index * batch_size + len(commands_list)
+            for batch_index, command_batch in enumerate(batched(commands, batch_size)):
+                scheduled_count = batch_index * batch_size + len(command_batch)
                 _logger.info("Scheduled %d/%d commands", scheduled_count, total_commands)
 
-                rsp_list = self.schedule_commands(
-                    [(generate_id(), command) for command in commands_list]
-                )
+                rsp_list = self.schedule_commands(command_batch)
                 for res in rsp_list:
                     if not res.result.success:
                         msg = (

@@ -24,6 +24,36 @@ Format: [Semantic Versioning](https://semver.org)
 
 ---
 
+## [1.56.0]
+### Added
+- `command_id`, `depends_on`, and `sync_group` are now part of a TCode command.
+
+### Changed
+- **Breaking:** `TCodeServicerClient.schedule_command` and `schedule_commands` don't take IDs, since
+  they're on the commands.
+- `TCodeServicerClient.run_script` gives each command a new ID, and translates `depends_on` and
+  `sync_group` to match, so you can run the same script twice.
+- `TCodeServicerClient.schedule_commands` and `run_script(batch_process=True)` now just send
+  commands, rather than `(id, command)` pairs.
+
+### Deprecated
+- `command_id`, `depends_on`, and `sync_group` on `ScheduleCommandRequest`. They're now optional, and
+  if set, they override the ones on the command.
+
+---
+
+## [1.55.0]
+### Removed
+- **Breaking:** `LocationRelativeToWorld`. A fleet's transform tree has a root per frame, so
+  there's no world frame for it to be relative to. Use `LocationRelativeToRobot`. Migrating a
+  script that has one raises `DeprecatedSchemaError`.
+
+### Changed
+- `scripts/teach_point.py` moves to its taught points with `LocationRelativeToRobot`, which is the
+  frame teach mode reports them in.
+
+---
+
 ## [1.54.1]
 ### Changed
 - Updated `MOVE_GRIPPER` and `GripperStateType` description to say that `WIDTH` mode specifies its width starting from closed. Also add in the nominal 127.5mm fully-closed number.
