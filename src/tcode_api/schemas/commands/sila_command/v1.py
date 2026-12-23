@@ -54,8 +54,7 @@ class SILA_COMMAND(BaseTCodeCommandV1):
     data_types: dict[str, JsonValue] = Field(
         default_factory=dict,
         description=(
-            "SiLA types of any parameters that are ambiguous, i.e. those that the feature "
-            "definition says are Any. See :mod:`tcode_api.rt_api` for the format."
+            "SiLA types of any parameters that are ambiguous, i.e. those that the feature definition says are Any. Without this, we can't tell if e.g. 'nan' is a String or a Real. See :mod:`tcode_api.rt_api` for the SiLA <-> JSON correspondence."
         ),
     )
 

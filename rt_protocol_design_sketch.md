@@ -108,5 +108,14 @@ Third step:
 
 Fourth step:
 * New TCode queues. The ability to validate, schedule, and run TCode using only socket.io.
+* Add commands to clear the state (equivalent to clear_labware, clear_tcode_resolution, clear_tf_tree_history, discover_fleet).
 * Add the ability to cancel the currently-running tcode command.
-    * When we do this, fix a bug in Aceta's scheduler: `mark_queued_operation_as_completed` pops whatever is at the head of the queue, not necessarily the command that just ran. If a client clears the queue and schedules B while A is still running, then when A finishes, B gets marked as completed without running. Fix: pass in the command ID, and only pop if it matches. (Found by reading the code, not reproduced.)
+    * When we do this, fix a (hypothetical, untested) bug in Aceta's scheduler: `mark_queued_operation_as_completed` pops whatever is at the head of the queue, not necessarily the command that just ran. If a client clears the queue and schedules B while A is still running, then when A finishes, B gets marked as completed without running. Fix: pass in the command ID, and only pop if it matches.
+
+Potential further developments:
+* JavaScript / TypeScript client.
+* TCode command WAIT_FOR_SIGNAL, waits until REQ_FINISH_WAIT.
+* State tracking. Maybe send the entire transform tree over socket.io?
+* "Illegal" actions for recovery, e.g. powering off the flange, or moving a pipette before homing it.
+    * CAN passthrough is a hacky version of this, but I think I'd rather have more distinct actions.
+* Client CLI.

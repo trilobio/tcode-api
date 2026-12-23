@@ -39,7 +39,6 @@ TCode command schemas:
     * Does nothing.
     * Stalls until the corresponding observable command is finished.
     * Param is the ID of the corresponding SILA_COMMAND TCode, since that's known at tcode-write-time, not the SiLA UUID.
-    * Alternately, we could add a WAIT_FOR_SIGNAL tcode command that pauses until an rt-api REQ_FINISH_WAIT, in which case the client can have a thread waiting for the SiLA response and sending the request accordingly. More complex ofc, more round-trips, but also more general. I think we might want that later for e.g. using a barometric pipette to judge fluid volume.
 
 Schemas:
 * EVT_SILA_RESPONSE
