@@ -18,8 +18,8 @@ Format: [Semantic Versioning](https://semver.org)
 ### Changed
 - **Breaking:** `TCodeServicerClient.schedule_command` and `schedule_commands` don't take IDs, since
   they're on the commands.
-- `TCodeServicerClient.run_script` gives each command a new ID, and translates `depends_on` and
-  `sync_group` to match, so you can run the same script twice.
+- `TCodeServicerClient.run_script` optionally gives each command a new ID, and translates
+  `depends_on` and `sync_group` to match, so you can run the same script twice.
 - `TCodeServicerClient.schedule_commands` and `run_script(batch_process=True)` now just send
   commands, rather than `(id, command)` pairs.
 

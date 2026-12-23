@@ -490,14 +490,12 @@ class TCodeServicerClient:
         display_progress: bool = True,
         prompt_deck_layout: bool = True,
         resume_from_pause: bool = False,
+        replace_command_ids: bool = True,
     ) -> None:
         """Schedule and execute a TCode script on the fleet, starting from an empty state.
 
         This is a convenience method that combines scheduling, starting execution, and monitoring
         into a single call.
-
-        If the script has explicit command ID's, they get replaced, so that you can run the same
-        script multiple times without restarting the servicer. See _with_fresh_command_ids().
 
         :param script: The TCode script to run.
         :param clean_environment: If True, clear the current schedule, labware, and TCode resolution
@@ -511,8 +509,13 @@ class TCodeServicerClient:
             running the script. This is useful for ensuring that the physical layout matches the
             expected layout.
         :param resume_from_pause: See `execute_run_loop`.
+        :param replace_command_ids: If True, give each command a new ID, so that you can run the
+            same script multiple times without restarting the servicer. See
+            _with_fresh_command_ids(). If False, send the script's ID's as they are.
         """
-        commands = _with_fresh_command_ids(script.commands)
+        commands = (
+            _with_fresh_command_ids(script.commands) if replace_command_ids else script.commands
+        )
 
         sio = None
         if enable_socketio_user_input:
