@@ -16,6 +16,7 @@ from tcode_api.rt_api import (
     EVT_SILA_INFO,
     EVT_SILA_RESPONSE,
     EVT_TCODE_EXECUTED,
+    EVT_TCODE_STARTED,
     REQ_SUBSCRIBE,
     EventType,
     RTMessage,
@@ -31,7 +32,12 @@ class TestRTMessage(unittest.TestCase):
             EVT_JOINT_POSITIONS(
                 robot_serial="T0001", joint_positions=(0.1, 0.2, 0.3, 0.4), tcode_command_id="abc"
             ),
-            EVT_TCODE_EXECUTED(tcode_command_id="abc", ok=False, error="oops"),
+            EVT_TCODE_STARTED(
+                tcode_command_id="abc", tcode_command_type="WAIT", robot_serial="T0001"
+            ),
+            EVT_TCODE_EXECUTED(
+                tcode_command_id="abc", robot_serial="T0001", ok=False, error="oops"
+            ),
             EVT_SERVER_ERROR(
                 code=ExecutionCode.ROBOT_ESTOPPED,
                 message="estopped",

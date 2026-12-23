@@ -87,6 +87,7 @@ class REQ_JOG_CARTESIAN(BaseRTRequest[RESP_JOG_CARTESIAN]):
 EventType = Literal[
     "EVT_FTS",
     "EVT_JOINT_POSITIONS",
+    "EVT_TCODE_STARTED",
     "EVT_TCODE_EXECUTED",
     "EVT_SERVER_ERROR",
     "EVT_SILA_RESPONSE",
@@ -221,6 +222,21 @@ class EVT_JOINT_POSITIONS(_BaseRTMessage):
     )
 
 
+class EVT_TCODE_STARTED(_BaseRTMessage):
+    """The servicer is about to run a TCode command from a robot's or module's queue.
+
+    An EVT_TCODE_EXECUTED follows once it finishes or fails. If the command is run again after
+    failing, there's another of each. Fleet-level commands, e.g. ADD_ROBOT, don't get one of these.
+    """
+
+    type: Literal["EVT_TCODE_STARTED"] = "EVT_TCODE_STARTED"
+    tcode_command_id: CommandID
+    tcode_command_type: str = Field(description="E.g. 'PICK_UP_LABWARE'.")
+    robot_serial: str | None = Field(
+        description="The robot whose queue it's in, or None if it's in a module's."
+    )
+
+
 class EVT_TCODE_EXECUTED(_BaseRTMessage):
     """The servicer ran a TCode command, or tried to.
 
@@ -232,6 +248,10 @@ class EVT_TCODE_EXECUTED(_BaseRTMessage):
 
     type: Literal["EVT_TCODE_EXECUTED"] = "EVT_TCODE_EXECUTED"
     tcode_command_id: CommandID
+    robot_serial: str | None = Field(
+        description="The robot whose queue it was in, or None if it was in a module's, or is "
+        "fleet-level."
+    )
     ok: bool
     error: str | None = Field(default=None, description="Why the command failed, if it did.")
 
@@ -358,6 +378,7 @@ RTMessage = Annotated[
     | RESP_INVALID_REQUEST
     | EVT_FTS
     | EVT_JOINT_POSITIONS
+    | EVT_TCODE_STARTED
     | EVT_TCODE_EXECUTED
     | EVT_SERVER_ERROR
     | EVT_SILA_RESPONSE
