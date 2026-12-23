@@ -31,40 +31,49 @@ class _BaseRTMessage(BaseModel):
     )
 
 
-class _BaseRTResponse(_BaseRTMessage):
+class BaseRTResponse(_BaseRTMessage):
     ok: bool
     error: str | None = Field(default=None, description="Why the request failed, if it did.")
+
+
+class BaseRTRequest[RespT: BaseRTResponse](_BaseRTMessage):
+    """A request that's answered with a RespT, or a RESP_INVALID_REQUEST."""
 
 
 ### Requests and their responses ###
 
 
-class REQ_ACQUIRE_ROBOT_LOCKS(_BaseRTMessage):
+class RESP_ACQUIRE_ROBOT_LOCKS(BaseRTResponse):
+    type: Literal["RESP_ACQUIRE_ROBOT_LOCKS"] = "RESP_ACQUIRE_ROBOT_LOCKS"
+
+
+class REQ_ACQUIRE_ROBOT_LOCKS(BaseRTRequest[RESP_ACQUIRE_ROBOT_LOCKS]):
     """Take the robots' locks, or none of them if another client holds any."""
 
     type: Literal["REQ_ACQUIRE_ROBOT_LOCKS"] = "REQ_ACQUIRE_ROBOT_LOCKS"
     robot_serials: list[str]
 
 
-class RESP_ACQUIRE_ROBOT_LOCKS(_BaseRTResponse):
-    type: Literal["RESP_ACQUIRE_ROBOT_LOCKS"] = "RESP_ACQUIRE_ROBOT_LOCKS"
-
-
-class REQ_RELEASE_ROBOT_LOCKS(_BaseRTMessage):
-    """Give back whichever of the robots' locks this client holds."""
-
-    type: Literal["REQ_RELEASE_ROBOT_LOCKS"] = "REQ_RELEASE_ROBOT_LOCKS"
-    robot_serials: list[str]
-
-
-class RESP_RELEASE_ROBOT_LOCKS(_BaseRTResponse):
+class RESP_RELEASE_ROBOT_LOCKS(BaseRTResponse):
     type: Literal["RESP_RELEASE_ROBOT_LOCKS"] = "RESP_RELEASE_ROBOT_LOCKS"
     not_held: list[str] = Field(
         default_factory=list, description="Requested robots whose locks this client didn't hold."
     )
 
 
-class REQ_JOG_CARTESIAN(_BaseRTMessage):
+class REQ_RELEASE_ROBOT_LOCKS(BaseRTRequest[RESP_RELEASE_ROBOT_LOCKS]):
+    """Give back whichever of the robots' locks this client holds."""
+
+    type: Literal["REQ_RELEASE_ROBOT_LOCKS"] = "REQ_RELEASE_ROBOT_LOCKS"
+    robot_serials: list[str]
+
+
+class RESP_JOG_CARTESIAN(BaseRTResponse):
+    type: Literal["RESP_JOG_CARTESIAN"] = "RESP_JOG_CARTESIAN"
+    warning: str | None = None
+
+
+class REQ_JOG_CARTESIAN(BaseRTRequest[RESP_JOG_CARTESIAN]):
     """Move a robot by a relative pose. Needs that robot's lock."""
 
     type: Literal["REQ_JOG_CARTESIAN"] = "REQ_JOG_CARTESIAN"
@@ -73,11 +82,6 @@ class REQ_JOG_CARTESIAN(_BaseRTMessage):
         description="Translation is in the robot's frame; rotation is about the flange."
     )
     speed_fraction: float = Field(default=1.0, gt=0, le=1)
-
-
-class RESP_JOG_CARTESIAN(_BaseRTResponse):
-    type: Literal["RESP_JOG_CARTESIAN"] = "RESP_JOG_CARTESIAN"
-    warning: str | None = None
 
 
 EventType = Literal[
@@ -89,15 +93,15 @@ EventType = Literal[
 ]
 
 
-class REQ_SUBSCRIBE(_BaseRTMessage):
+class RESP_SUBSCRIBE(BaseRTResponse):
+    type: Literal["RESP_SUBSCRIBE"] = "RESP_SUBSCRIBE"
+
+
+class REQ_SUBSCRIBE(BaseRTRequest[RESP_SUBSCRIBE]):
     """Start sending this client every event of a type."""
 
     type: Literal["REQ_SUBSCRIBE"] = "REQ_SUBSCRIBE"
     event_type: EventType
-
-
-class RESP_SUBSCRIBE(_BaseRTResponse):
-    type: Literal["RESP_SUBSCRIBE"] = "RESP_SUBSCRIBE"
 
 
 class _BaseSilaMessage(_BaseRTMessage):
@@ -128,18 +132,11 @@ class _BaseSilaMessage(_BaseRTMessage):
 SILA_CLIENT_TIMEOUT_S = 300.0
 
 
-class _BaseSilaResponse(_BaseRTResponse):
+class _BaseSilaResponse(BaseRTResponse):
     mock: bool = Field(
         default=False,
         description="The servicer is in mock mode, so it did nothing, and there's no data.",
     )
-
-
-class REQ_SILA_GET_RESULT(_BaseSilaMessage):
-    """Get the responses of an observable command that has finished."""
-
-    type: Literal["REQ_SILA_GET_RESULT"] = "REQ_SILA_GET_RESULT"
-    command_execution_uuid: str
 
 
 class RESP_SILA_GET_RESULT(_BaseSilaResponse):
@@ -150,10 +147,10 @@ class RESP_SILA_GET_RESULT(_BaseSilaResponse):
     data_types: dict[str, JsonValue] | None = None
 
 
-class REQ_SILA_CANCEL(_BaseSilaMessage):
-    """Cancel an observable command. Needs the SiLA server to have the CancelController feature."""
+class REQ_SILA_GET_RESULT(_BaseSilaMessage, BaseRTRequest[RESP_SILA_GET_RESULT]):
+    """Get the responses of an observable command that has finished."""
 
-    type: Literal["REQ_SILA_CANCEL"] = "REQ_SILA_CANCEL"
+    type: Literal["REQ_SILA_GET_RESULT"] = "REQ_SILA_GET_RESULT"
     command_execution_uuid: str
 
 
@@ -161,10 +158,21 @@ class RESP_SILA_CANCEL(_BaseSilaResponse):
     type: Literal["RESP_SILA_CANCEL"] = "RESP_SILA_CANCEL"
 
 
+class REQ_SILA_CANCEL(_BaseSilaMessage, BaseRTRequest[RESP_SILA_CANCEL]):
+    """Cancel an observable command. Needs the SiLA server to have the CancelController feature."""
+
+    type: Literal["REQ_SILA_CANCEL"] = "REQ_SILA_CANCEL"
+    command_execution_uuid: str
+
+
 SilaEventType = Literal["EVT_SILA_INFO", "EVT_SILA_INTERMEDIATE", "EVT_SILA_PROPERTY"]
 
 
-class REQ_SILA_SUBSCRIBE(_BaseSilaMessage):
+class RESP_SILA_SUBSCRIBE(_BaseSilaResponse):
+    type: Literal["RESP_SILA_SUBSCRIBE"] = "RESP_SILA_SUBSCRIBE"
+
+
+class REQ_SILA_SUBSCRIBE(_BaseSilaMessage, BaseRTRequest[RESP_SILA_SUBSCRIBE]):
     """Start streaming an observable command's progress, or an observable property's value.
 
     The stream ends with either an event with finished=True, or an EVT_SILA_ERROR. Like
@@ -179,11 +187,7 @@ class REQ_SILA_SUBSCRIBE(_BaseSilaMessage):
     )
 
 
-class RESP_SILA_SUBSCRIBE(_BaseSilaResponse):
-    type: Literal["RESP_SILA_SUBSCRIBE"] = "RESP_SILA_SUBSCRIBE"
-
-
-class RESP_INVALID_REQUEST(_BaseRTResponse):
+class RESP_INVALID_REQUEST(BaseRTResponse):
     """Answers a request that couldn't be parsed, or isn't a request."""
 
     type: Literal["RESP_INVALID_REQUEST"] = "RESP_INVALID_REQUEST"
