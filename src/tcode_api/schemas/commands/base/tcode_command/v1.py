@@ -13,6 +13,10 @@ from ....common.docs import TypeField
 class BaseTCodeCommandV1(BaseSchemaVersionedModelV1, ABC):
     """Base schema shared by all TCode commands in the TCODE discriminated union.
 
+    NOTE: command_id, depends_on, and sync_group were added without a version migration. This
+    shouldn't cause problems, except that if you run a new .tc file against an older `tcode-api`
+    version, it'll silently drop `sync_group` and `depends_on`. I think this is quite unlikely.
+
     :raises ValidatorError: ``ValidatorErrorCode.INTERNAL_ERROR`` if any unexpected error occurs
         during validation. If this occurs, file an issue on
         https://github.com/trilobio/tcode-api/issues.

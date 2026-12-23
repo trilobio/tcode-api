@@ -8,6 +8,12 @@ Format: [Semantic Versioning](https://semver.org)
 ## [1.56.0]
 ### Added
 - `command_id`, `depends_on`, and `sync_group` are now part of a TCode command.
+    - I decided to change `TCodeCommandV1`, rather than adding `TCodeCommandV2` and also
+      version-bumping every TCode command. This is mostly to avoid a bunch of near-meaningless
+      changes. Because of `extra="ignore"` and the default factories, old and new `TCodeCommandV1`'s
+      are interoperable. The one pitfall is that if you run a new .tc file against an older
+      `tcode-api` version, it'll silently drop `sync_group` and `depends_on`, but I think this is
+      quite unlikely.
 
 ### Changed
 - **Breaking:** `TCodeServicerClient.schedule_command` and `schedule_commands` don't take IDs, since
