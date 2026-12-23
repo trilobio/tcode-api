@@ -1,12 +1,10 @@
 """Helpful constructors for common tcode_api objects."""
 
-import base64
 import functools
 import json
 import pathlib
 import site
 import sys
-import uuid
 from typing import cast
 
 import numpy as np
@@ -18,6 +16,7 @@ from tcode_api.api.compat import migrate_data_to_latest
 from tcode_api.schemas.base.schema_versioned_model.v1 import BaseSchemaVersionedModelV1
 from tcode_api.schemas.registry import schema_registry
 from tcode_api.types import Matrix, UnsanitizedFloat
+from tcode_api.types import generate_id as generate_id  # Re-exported
 
 SCIPY_SEQ = "zyx"  # Extrinsic rotation sequence
 SCIPY_DEGREES = False  # Angles are in radians
@@ -131,14 +130,6 @@ def load_labware(
     """
     schema_io = SchemaIO(schema_dir=labware_dir)
     return cast(tc.LabwareDescription, schema_io.load(identifier))
-
-
-def generate_id() -> str:
-    """Generate a UUIDv4 and pack as a URL-safe base64 encoded string.
-
-    :return: generated string. This string contains 122 bits of entropy, equivalent to UUIDv4
-    """
-    return base64.urlsafe_b64encode(uuid.uuid4().bytes)[:-2].decode("utf-8")
 
 
 def well_address_to_index(well_address: str, row_count: int = 8, column_count: int = 12) -> int:
