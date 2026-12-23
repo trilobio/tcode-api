@@ -14,6 +14,7 @@ Format: [Semantic Versioning](https://semver.org)
 - `SILA_COMMAND`, `SILA_PROPERTY`, and `SILA_WAIT`: talk to SiLA 2 servers from a module's queue (see
   `sila_passthrough_design_sketch.md`).
 - `tcode_api.rt_api`: `*_SILA_*` messages, for getting data back from those commands.
+- `tcode_api.rt_api.RT_PROTOCOL_VERSION`, which must match between client and servicer.
 
 ### Removed
 - `TCodeServicerClient` no longer answers the servicer's `user_input_request` y/n prompts, and

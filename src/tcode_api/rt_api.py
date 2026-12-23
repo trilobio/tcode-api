@@ -11,7 +11,14 @@ See rt_protocol_design_sketch.md. There are three kinds of message:
 ``*_SILA_*`` messages go with the ``SILA_*`` TCode commands, which talk to SiLA 2 servers through the
 servicer; see sila_passthrough_design_sketch.md.
 
-Any of them may go in either direction. Unlike TCode commands, they aren't versioned or migrated.
+Requests and responses may go in either direction. Events only go from server to client.
+
+Unlike TCode commands, they aren't migrated, or versioned one by one. Instead, there's a single
+``RT_PROTOCOL_VERSION``, which the client sends when it connects, and the servicer refuses the
+connection if it doesn't match.
+
+BaseRTRequest is generic in response type. Each request (subclass of BaseRTRequest) gets its
+corresponding response type. This way, MyPy can tell what goes with what.
 """
 
 from datetime import UTC, datetime
@@ -21,6 +28,9 @@ from pydantic import BaseModel, Field, JsonValue
 
 from tcode_api.error import ExecutionCode
 from tcode_api.types import CommandID, Matrix
+
+# Bump this on any incompatible change to these messages.
+RT_PROTOCOL_VERSION = 1
 
 
 class _BaseRTMessage(BaseModel):
