@@ -58,17 +58,26 @@ Sketch:
         * Flow control is easy. You can use a real language, pull data from wherever, etc.
         * You can validate as much TCode as possible at once, so that if something is predictably going to fail, you know ASAP.
         * State is kept as simple as possible. E.g. there aren't two separate TCode queues that mean subtly different things and need different handling.
-    * It's deques of TCode command objects, one per robot or integrated device, duplicated between the server and every client.
-        * We keep them in sync with a custom `sync-deque` package. It also uses socket.io under the hood, but apart from opening and closing connections, that should never matter from the user's PoV. Keep the complexity contained!
+    * It's deques of TCode command objects, two per robot or integrated device, duplicated between the server and every client.
+        * Aceta already has queues much like this internally; the big change is making them synchronized to clients.
+        * One for to-be-executed, one for finished-executing. An in-progress command stays in to-be-executed until it finishes. The finished-executing queue is mostly just for clients to make decisions, so "the queue" here mostly means the to-be-executed queue.
         * Always refer to commands by ID, not place in queue.
-        * Maybe: send a hash of the queue along with every command. If the hash doesn't match, the server rejects the command, since the client presumably has an out-of-date copy of the queue, and might be wrong about state.
-        * These should be _very similar_ to the internal queues in the TCode servicer. Maybe even the same objects?
         * Queues for robots get created when we create the robot. Queues for integrated devices get created when we first run a command with `module_id = [that device ID]`. This is how the servicer does it, so we'll mimic that.
         * Fleet-level commands (no robot ID, e.g. ADD_ROBOT, ADD_LABWARE) would go in a fleet-wide queue. But currently, Aceta's scheduler executes them at schedule time, even while paused, and possibly before earlier-scheduled robot commands. So a fleet-wide queue would always be empty.
             * I think this is actually poor design in Aceta, so we may fix it at some point, but not today.
+    * We keep them in sync with a custom `sync-deque` package. It also uses socket.io under the hood, but apart from opening and closing connections, that should never matter from the user's PoV. Keep the complexity contained!
+        * It does not share a socket.io connection with the other messages. Easier to think about.
+        * Because commands have unique ID's, we can e.g. be a little casual about double-appends, and make them idempotent.
+        * Maybe: send a hash of the queue along with every command. If the hash doesn't match, the server rejects the command, since the client presumably has an out-of-date copy of the queue, and might be wrong about state.
+    * The finished-executing queues also store when each command finished.
     * Clients can:
-        * Append to the queue (idempotent, since commands have IDs).
-        * Remove instructions from the tail of the queue ("remove command $ID and all following commands").
+        * Append to a queue.
+        * Remove instructions from the tail of one or more queues ("remove command $ID and all following commands").
+            * Note that commands don't get executed in the same order that they got appended, since different queues could run at different speeds. This means it's possible for removing a command from one queue to break another queue. So, I think we disallow two cases:
+                * Removing a command that another command refers to with `depends_on` or `sync_group`.
+                * Removing CREATE_* and ADD_*. They act when scheduled, so you can't undo them. At some point, they should act when executed as usual, instead of when scheduled, and we can allow removing them.
+            * You can remove from multiple queues in one command, so that it's possible to e.g. remove two future commands that `sync_group` each other, without violating those constraints.
+            * You can still delete them with `force=True`, but you'll almost certainly hit problems later. Intended to work around as-yet-undiscovered servicer bugs, mostly.
     * When you append to a queue, the servicer validates and schedules the commands, using existing code.
         * If validation fails, the command doesn't get appended.
         * This supports current use-cases: just queue the whole .tc file before starting.
@@ -78,39 +87,41 @@ Sketch:
     * For now, have one global lock for editing any of them. Theoretically we could break them up and/or use the robot locks for this later.
         * See "Locking" in https://app.notion.com/p/TCode-Service-v2-Sketch-402fdaf821118051b23bc28f6d2b884f . I think it _mostly_ but not _totally_ still applies.
         * Unpausing also requires the lock, probably. Pausing does not. I'll have to think about error recovery.
-    * You can (un)pause execution of tcode with requests.
+    * You can (un)pause execution of tcode with requests. While paused, you can also cancel the currently-running command, which basically does the same thing as if the server had hit an error mid-command.
     * While execution is unpaused, the servicer iterates:
-        * Pop top instruction from queue.
-        * Try to execute it.
+        * Send EVT_TCODE_STARTED(ID of next instruction).
+        * Try to execute it. Wait for it to finish or fail.
+            * If the command fails, pause the servicer, and leave the command on top of to-be-executed.
+            * If the command succeeds, pop it from to-be-executed, and push it to finished-executing.
         * Send out the success or failure on the EVT_TCODE_EXECUTED stream.
-    * Maybe there's a second queue of finished TCode, so that a client that connects can see whether the robot is mid-protocol or whatever.
 * Eventually, we'll want ways to observe and modify servicer state, e.g. for recovering failed protocols, but that's for the future. Hopefully this design at least doesn't get in the way of that.
 * The current user_input_request y/n prompt is only used for manually calibrating labware with an 8ch pipette, which is no longer used, so we can get rid of it.
 
 
-First step:
+First step (done):
 * Implement sensor feedback, compatible with current TCode API.
     * In Aceta, start with `dev/real_time_jog` branch for the socket.io connection infrastructure and locking, but strip out everything that's for the first rt protocol design.
     * Write EVT_FTS, and the cmd+resp for subscribing to a stream.
     * Write a Python program that repeatedly picks up a plate, until the FTS hits some threshold (plate too light), then pauses the servicer. Uses the same old tcode API that the scripts in `tcode-api/scripts` use, for everything except data feedback.
-Done!
 
-Second step:
+Second step (done):
 * Get rid of manual 8ch pipette labware calibration, and user_input_request.
 * Add EVT_TCODE_EXECUTED.
 * Add EVT_SERVER_ERROR.
-Done, but not tested.
 
-Third step:
+Third step (done):
 * SiLA passthrough.  See sila_passthrough_design_sketch.md.
     * Test against the official SiLA interoperability test server.
     * Test against the microbalance.
 
-Fourth step:
-* New TCode queues. The ability to validate, schedule, and run TCode using only socket.io.
-* Add commands to clear the state (equivalent to clear_labware, clear_tcode_resolution, clear_tf_tree_history, discover_fleet).
+Fourth step (in progress):
+* New TCode queues. The ability to validate, schedule, and run TCode using only socket.io. Also pause and unpause.
+* Add commands to clear the state (equivalent to clear_schedule, clear_labware, clear_tcode_resolution, clear_tf_tree_history, discover_fleet).
+    * Currently I think there's no way to clear resolved tools. Need to add that if we want unscheduling commands to work.
 * Add the ability to cancel the currently-running tcode command.
+    * Right now, if we pause partway thru a command, clearing the queue doesn't cancel the rest of that command, though it _does_ reset the validation state to as if it hadn't happened yet.
     * When we do this, fix a (hypothetical, untested) bug in Aceta's scheduler: `mark_queued_operation_as_completed` pops whatever is at the head of the queue, not necessarily the command that just ran. If a client clears the queue and schedules B while A is still running, then when A finishes, B gets marked as completed without running. Fix: pass in the command ID, and only pop if it matches.
+    * State management is _not_ perfect. E.g. we don't yet have a way to know if there's a plate in the gripper. Just don't get _worse_ than what's already implemented.
 
 Potential further developments:
 * JavaScript / TypeScript client.
