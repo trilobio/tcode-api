@@ -41,7 +41,8 @@ Sketch:
         * REQ_SUBSCRIBE, REQ_UNSUBSCRIBE
             * Takes event type as an argument
         * REQ_CLEAR_ERROR, with some kind of ID to identify the error. REQ_CLEAR_ALL_ERRORS would be a good 80/20 early on.
-        * REQ_ESTOP, only functional once we have digital e-stops.
+        * REQ_ESTOP.
+            * Only _really_ an e-stop once we have the RCMs with digital e-stop hardware, but before then we can put boards in bootloader. The whole pausing and cancelling mechanism leans towards consistency rather than immediacy.
         * REQ_HEARTBEAT. "Hey server, I have nothing to say, but I'm still here, don't free my locks"
         * Some stuff to get robot ID's and fleet geometry; I think the UI <-> TCode servicer currently do a kind of hacky version of this.
     * Example responses:
@@ -72,12 +73,10 @@ Sketch:
     * The finished-executing queues also store when each command finished.
     * Clients can:
         * Append to a queue.
-        * Remove instructions from the tail of one or more queues ("remove command $ID and all following commands").
-            * Note that commands don't get executed in the same order that they got appended, since different queues could run at different speeds. This means it's possible for removing a command from one queue to break another queue. So, I think we disallow two cases:
-                * Removing a command that another command refers to with `depends_on` or `sync_group`.
-                * Removing CREATE_* and ADD_*. They act when scheduled, so you can't undo them. At some point, they should act when executed as usual, instead of when scheduled, and we can allow removing them.
-            * You can remove from multiple queues in one command, so that it's possible to e.g. remove two future commands that `sync_group` each other, without violating those constraints.
-            * You can still delete them with `force=True`, but you'll almost certainly hit problems later. Intended to work around as-yet-undiscovered servicer bugs, mostly.
+        * Remove all pending instructions from all queues.
+            * Doing more complex mutation of the queues is surprisingly hard. For example, the server has to store a single ordered list of the instructions in order to know in what order to re-validate them. Also, what happens if you delete one half of a `sync_group`? You're not allowed to reuse command ID's.
+            * So, if you wanna remove just some commands, then wipe everything and re-append a subset.
+            * I think for now we should disallow removing CREATE_* and ADD_*. (And REGISTER_?) They act when scheduled, so you can't undo them. At some point, they should act when executed as usual, instead of when scheduled, and we can allow removing them.
     * When you append to a queue, the servicer validates and schedules the commands, using existing code.
         * If validation fails, the command doesn't get appended.
         * This supports current use-cases: just queue the whole .tc file before starting.
@@ -116,12 +115,15 @@ Third step (done):
 
 Fourth step (in progress):
 * New TCode queues. The ability to validate, schedule, and run TCode using only socket.io. Also pause and unpause.
-* Add commands to clear the state (equivalent to clear_schedule, clear_labware, clear_tcode_resolution, clear_tf_tree_history, discover_fleet).
-    * Currently I think there's no way to clear resolved tools. Need to add that if we want unscheduling commands to work.
+* Currently, we have one copy of state that's "at" the end of the queue. We should now store two: one with every scheduled command, and one with only commands finished so far. That way, wiping queued commands is just resetting one to the other.
+* Also, when a client sends a chunk of tcode, copy, edit, and swap on commit, so it's atomic if it fails.
+* Add REQs to clear the state between runs, equivalent to clear_schedule, clear_labware, clear_tcode_resolution, clear_tf_tree_history, discover_fleet.
+    * Currently I think there's no way to clear resolved tools. Probably want to add that.
 * Add the ability to cancel the currently-running tcode command.
     * Right now, if we pause partway thru a command, clearing the queue doesn't cancel the rest of that command, though it _does_ reset the validation state to as if it hadn't happened yet.
     * When we do this, fix a (hypothetical, untested) bug in Aceta's scheduler: `mark_queued_operation_as_completed` pops whatever is at the head of the queue, not necessarily the command that just ran. If a client clears the queue and schedules B while A is still running, then when A finishes, B gets marked as completed without running. Fix: pass in the command ID, and only pop if it matches.
     * State management is _not_ perfect. E.g. we don't yet have a way to know if there's a plate in the gripper. Just don't get _worse_ than what's already implemented.
+* Drop Operation.resulting_state; it's unused and subtly wrong.
 
 Potential further developments:
 * JavaScript / TypeScript client.

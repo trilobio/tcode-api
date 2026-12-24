@@ -30,6 +30,8 @@ from tcode_api.error import ExecutionCode
 from tcode_api.types import CommandID, Matrix
 
 # Bump this on any incompatible change to these messages.
+# @Claude: don't bump this for now! Until the PR is merged, we can safely assume that nobody has an
+# old copy of anything.
 RT_PROTOCOL_VERSION = 1
 
 
