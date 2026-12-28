@@ -123,15 +123,15 @@ class REQ_SUBSCRIBE(BaseRTRequest[RESP_SUBSCRIBE]):
 # other, messages have a `deque_seq`, for DequeClient.wait_for_seq().
 
 
-class DequeExpect(BaseModel):
+class ExpectDequeState(BaseModel):
     """What must not have changed in the TCode queues for a request to go ahead.
 
-    The wire form of a sync_deque.Expect; see sync-deque's PROTOCOL.md.
+    The wire form of a sync_deque.ExpectState; see sync-deque's PROTOCOL.md.
     """
 
     seq: int
     store_id: str
-    head: list[str] = Field(default_factory=list)
+    heads_of: list[str] = Field(default_factory=list)  # List of robot ID's.
 
 
 class _BaseTCodeResponse(BaseRTResponse):
@@ -168,7 +168,7 @@ class REQ_UNPAUSE_TCODE(BaseRTRequest[RESP_UNPAUSE_TCODE]):
         "False, commands run as soon as they're queued, and the servicer keeps the robots' locks, "
         "until something pauses it.",
     )
-    expect: DequeExpect | None = None
+    expect_state: ExpectDequeState | None = None
 
 
 class RESP_CANCEL_TCODE(_BaseTCodeResponse):
@@ -186,7 +186,7 @@ class REQ_CANCEL_TCODE(BaseRTRequest[RESP_CANCEL_TCODE]):
 
     type: Literal["REQ_CANCEL_TCODE"] = "REQ_CANCEL_TCODE"
     tcode_command_id: CommandID
-    expect: DequeExpect | None = None
+    expect_state: ExpectDequeState | None = None
 
 
 # The rest of these reset the servicer between runs. They fail if any command is running, even if
