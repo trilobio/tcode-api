@@ -14,6 +14,8 @@ Format: [Semantic Versioning](https://semver.org)
 - `SILA_COMMAND`, `SILA_PROPERTY`, and `SILA_WAIT`: talk to SiLA 2 servers from a module's queue (see
   `sila_passthrough_design_sketch.md`).
 - `tcode_api.rt_api`: `*_SILA_*` messages, for getting data back from those commands.
+- `tcode_api.rt_api`: requests to pause, unpause, and cancel TCode, and to reset the servicer between
+  runs; and `EVT_RUN_STATE`. The TCode queues themselves are mirrored by `sync-deque`.
 - `tcode_api.rt_api.RT_PROTOCOL_VERSION`, which must match between client and servicer.
 
 ### Removed

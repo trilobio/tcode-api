@@ -33,10 +33,10 @@ class TestRTMessage(unittest.TestCase):
                 robot_serial="T0001", joint_positions=(0.1, 0.2, 0.3, 0.4), tcode_command_id="abc"
             ),
             EVT_TCODE_STARTED(
-                tcode_command_id="abc", tcode_command_type="WAIT", robot_serial="T0001"
+                tcode_command_id="abc", tcode_command_type="WAIT", robot_serial="T0001", deque_seq=3
             ),
             EVT_TCODE_EXECUTED(
-                tcode_command_id="abc", robot_serial="T0001", ok=False, error="oops"
+                tcode_command_id="abc", robot_serial="T0001", ok=False, error="oops", deque_seq=4
             ),
             EVT_SERVER_ERROR(
                 code=ExecutionCode.ROBOT_ESTOPPED,

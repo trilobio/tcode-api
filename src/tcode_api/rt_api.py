@@ -101,6 +101,7 @@ EventType = Literal[
     "EVT_JOINT_POSITIONS",
     "EVT_TCODE_STARTED",
     "EVT_TCODE_EXECUTED",
+    "EVT_RUN_STATE",
     "EVT_SERVER_ERROR",
     "EVT_SILA_RESPONSE",
 ]
@@ -115,6 +116,120 @@ class REQ_SUBSCRIBE(BaseRTRequest[RESP_SUBSCRIBE]):
 
     type: Literal["REQ_SUBSCRIBE"] = "REQ_SUBSCRIBE"
     event_type: EventType
+
+
+# The TCode queues themselves are mirrored by sync-deque, over a separate connection. These requests do
+# what isn't an edit to the queues. Since the two connections aren't ordered with respect to each
+# other, messages have a `deque_seq`, for DequeClient.wait_for_seq().
+
+
+class DequeExpect(BaseModel):
+    """What must not have changed in the TCode queues for a request to go ahead.
+
+    The wire form of a sync_deque.Expect; see sync-deque's PROTOCOL.md.
+    """
+
+    seq: int
+    store_id: str
+    head: list[str] = Field(default_factory=list)
+
+
+class _BaseTCodeResponse(BaseRTResponse):
+    deque_seq: int = Field(
+        description="The queues' seq just after the request was handled, or refused."
+    )
+
+
+class RESP_PAUSE_TCODE(_BaseTCodeResponse):
+    type: Literal["RESP_PAUSE_TCODE"] = "RESP_PAUSE_TCODE"
+
+
+class REQ_PAUSE_TCODE(BaseRTRequest[RESP_PAUSE_TCODE]):
+    """Pause the whole fleet.
+
+    Robots stop at the start of their next move, which may be partway through a command. After the
+    response, no more commands start, but robots may still be finishing a move.
+    """
+
+    type: Literal["REQ_PAUSE_TCODE"] = "REQ_PAUSE_TCODE"
+
+
+class RESP_UNPAUSE_TCODE(_BaseTCodeResponse):
+    type: Literal["RESP_UNPAUSE_TCODE"] = "RESP_UNPAUSE_TCODE"
+
+
+class REQ_UNPAUSE_TCODE(BaseRTRequest[RESP_UNPAUSE_TCODE]):
+    """Unpause the whole fleet. Fails if another client holds any robot's lock."""
+
+    type: Literal["REQ_UNPAUSE_TCODE"] = "REQ_UNPAUSE_TCODE"
+    pause_when_empty: bool = Field(
+        default=True,
+        description="Pause each robot once its queue is empty, and the fleet once they all are. If "
+        "False, commands run as soon as they're queued, and the servicer keeps the robots' locks, "
+        "until something pauses it.",
+    )
+    expect: DequeExpect | None = None
+
+
+class RESP_CANCEL_TCODE(_BaseTCodeResponse):
+    type: Literal["RESP_CANCEL_TCODE"] = "RESP_CANCEL_TCODE"
+
+
+class REQ_CANCEL_TCODE(BaseRTRequest[RESP_CANCEL_TCODE]):
+    """Cancel a running TCode command. The fleet must be paused.
+
+    An ok response only means that we'll try. The command stops where it would next pause, or
+    finishes, if it has no more such places. Either way, there's an EVT_TCODE_EXECUTED. If it was
+    cancelled, it stays at the head of its queue, as if it had failed, so unpausing runs it again,
+    from its start. Clear the queues to prevent that.
+    """
+
+    type: Literal["REQ_CANCEL_TCODE"] = "REQ_CANCEL_TCODE"
+    tcode_command_id: CommandID
+    expect: DequeExpect | None = None
+
+
+# The rest of these reset the servicer between runs. They fail if any command is running, even if
+# it's paused partway.
+
+
+class RESP_CLEAR_TCODE_RESOLUTION(_BaseTCodeResponse):
+    type: Literal["RESP_CLEAR_TCODE_RESOLUTION"] = "RESP_CLEAR_TCODE_RESOLUTION"
+
+
+class REQ_CLEAR_TCODE_RESOLUTION(BaseRTRequest[RESP_CLEAR_TCODE_RESOLUTION]):
+    """Forget what every TCode ID refers to. This also clears the queues, and their histories."""
+
+    type: Literal["REQ_CLEAR_TCODE_RESOLUTION"] = "REQ_CLEAR_TCODE_RESOLUTION"
+
+
+class RESP_CLEAR_LABWARE(_BaseTCodeResponse):
+    type: Literal["RESP_CLEAR_LABWARE"] = "RESP_CLEAR_LABWARE"
+
+
+class REQ_CLEAR_LABWARE(BaseRTRequest[RESP_CLEAR_LABWARE]):
+    """Forget all labware, pipette tips, and modules."""
+
+    type: Literal["REQ_CLEAR_LABWARE"] = "REQ_CLEAR_LABWARE"
+
+
+class RESP_CLEAR_TF_TREE_HISTORY(_BaseTCodeResponse):
+    type: Literal["RESP_CLEAR_TF_TREE_HISTORY"] = "RESP_CLEAR_TF_TREE_HISTORY"
+
+
+class REQ_CLEAR_TF_TREE_HISTORY(BaseRTRequest[RESP_CLEAR_TF_TREE_HISTORY]):
+    type: Literal["REQ_CLEAR_TF_TREE_HISTORY"] = "REQ_CLEAR_TF_TREE_HISTORY"
+
+
+class RESP_DISCOVER_FLEET(_BaseTCodeResponse):
+    type: Literal["RESP_DISCOVER_FLEET"] = "RESP_DISCOVER_FLEET"
+
+
+class REQ_DISCOVER_FLEET(BaseRTRequest[RESP_DISCOVER_FLEET]):
+    """Find and set up robots. Can take a while."""
+
+    type: Literal["REQ_DISCOVER_FLEET"] = "REQ_DISCOVER_FLEET"
+    robot_serials: list[str] | None = Field(default=None, description="None for all of them.")
 
 
 class _BaseSilaMessage(_BaseRTMessage):
@@ -247,13 +362,14 @@ class EVT_TCODE_STARTED(_BaseRTMessage):
     robot_serial: str | None = Field(
         description="The robot whose queue it's in, or None if it's in a module's."
     )
+    deque_seq: int = Field(description="The TCode queues' seq just after it started.")
 
 
 class EVT_TCODE_EXECUTED(_BaseRTMessage):
     """The servicer ran a TCode command, or tried to.
 
-    A command that fails stays at the head of its queue, so if the servicer is unpaused, it runs
-    again, and there's another of these for it. Fleet-level commands, e.g. ADD_ROBOT, take effect
+    A command that fails or is cancelled stays at the head of its queue, so if the servicer is
+    unpaused, it runs again, and there's another of these for it. Fleet-level commands, e.g. ADD_ROBOT, take effect
     when they're scheduled, so they get theirs then, even while paused, and possibly before
     commands that were scheduled earlier but haven't run yet.
     """
@@ -265,7 +381,22 @@ class EVT_TCODE_EXECUTED(_BaseRTMessage):
         "fleet-level."
     )
     ok: bool
-    error: str | None = Field(default=None, description="Why the command failed, if it did.")
+    error: str | None = Field(
+        default=None,
+        description="Why the command failed, if it did. 'cancelled' if it was cancelled.",
+    )
+    deque_seq: int = Field(description="The TCode queues' seq just after it finished or stopped.")
+
+
+class EVT_RUN_STATE(_BaseRTMessage):
+    """The servicer paused or unpaused. Also sent right after subscribing, with the current state."""
+
+    type: Literal["EVT_RUN_STATE"] = "EVT_RUN_STATE"
+    running: bool = Field(description="False if the whole fleet is paused.")
+    devices_running: dict[str, bool] = Field(
+        description="By TCode robot or module ID. A device can be paused on its own, e.g. by a "
+        "PAUSE command. Only includes devices that have been given a command."
+    )
 
 
 class EVT_SERVER_ERROR(_BaseRTMessage):
@@ -381,6 +512,20 @@ RTMessage = Annotated[
     | RESP_JOG_CARTESIAN
     | REQ_SUBSCRIBE
     | RESP_SUBSCRIBE
+    | REQ_PAUSE_TCODE
+    | RESP_PAUSE_TCODE
+    | REQ_UNPAUSE_TCODE
+    | RESP_UNPAUSE_TCODE
+    | REQ_CANCEL_TCODE
+    | RESP_CANCEL_TCODE
+    | REQ_CLEAR_TCODE_RESOLUTION
+    | RESP_CLEAR_TCODE_RESOLUTION
+    | REQ_CLEAR_LABWARE
+    | RESP_CLEAR_LABWARE
+    | REQ_CLEAR_TF_TREE_HISTORY
+    | RESP_CLEAR_TF_TREE_HISTORY
+    | REQ_DISCOVER_FLEET
+    | RESP_DISCOVER_FLEET
     | REQ_SILA_GET_RESULT
     | RESP_SILA_GET_RESULT
     | REQ_SILA_CANCEL
@@ -392,6 +537,7 @@ RTMessage = Annotated[
     | EVT_JOINT_POSITIONS
     | EVT_TCODE_STARTED
     | EVT_TCODE_EXECUTED
+    | EVT_RUN_STATE
     | EVT_SERVER_ERROR
     | EVT_SILA_RESPONSE
     | EVT_SILA_INFO
