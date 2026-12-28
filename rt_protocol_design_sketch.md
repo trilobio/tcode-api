@@ -24,9 +24,9 @@ Sketch:
         * Each client can (un)subscribe to each event message type. E.g. send REQ_SUBSCRIBE("EVT_BAROMETER"), now you'll get EVT_BAROMETERs.
     * If the server doesn't hear any message from a particular client ID for [30 seconds?], it unlocks all robots that it had locked.
     * A client can optionally set a request to fail if the tcode queues aren't in the state it expected when the request gets to the server.
-        * Implemented using hashes of the queues.
-        * Can choose to use a hash that doesn't change when the servicer pops messages off the head of the queues. E.g. "append these messages, iff the tail is what I think it is, i.e. my previous append worked and nobody else appended anything".
-        * Or can choose to fail if _anything_ changed, e.g. "pause if you're on the command I think you're on; if not, tell me, and I'll re-evaluate".
+        * Implemented using a mutation counter.
+        * Maybe: choose to fail if the _tail_ has changed, but OK with the head having changed because the servicer popped and executed another instruction or two.
+        * Reqs likely to use this: schedule new TCode commands; unpause; cancel. Probably not pause.
     * If a client disconnects and reconnects, it gets all of the RESPs and EVTs that it would have heard in the meanwhile. REQs probably already failed from the server's PoV, so it's on the sender to re-send them.
         * I think we can rely on every message having a unique ID, and err on the side of re-sending. If you get a second REQ with an ID you've already seen, don't _rerun_ it, but do re-send its RESP.
         * Inside the server, EVTs are stored in a single linear queue. New msgs get pushed to the top, and old messages eventually get dropped from the bottom, after either every client has heard them or it's getting too big (50MB?).
@@ -60,23 +60,25 @@ Sketch:
         * You can validate as much TCode as possible at once, so that if something is predictably going to fail, you know ASAP.
         * State is kept as simple as possible. E.g. there aren't two separate TCode queues that mean subtly different things and need different handling.
     * It's deques of TCode command objects, two per robot or integrated device, duplicated between the server and every client.
-        * Aceta already has queues much like this internally; the big change is making them synchronized to clients.
         * One for to-be-executed, one for finished-executing. An in-progress command stays in to-be-executed until it finishes. The finished-executing queue is mostly just for clients to make decisions, so "the queue" here mostly means the to-be-executed queue.
-        * Always refer to commands by ID, not place in queue.
-        * Queues for robots get created when we create the robot. Queues for integrated devices get created when we first run a command with `module_id = [that device ID]`. This is how the servicer does it, so we'll mimic that.
-        * Fleet-level commands (no robot ID, e.g. ADD_ROBOT, ADD_LABWARE) would go in a fleet-wide queue. But currently, Aceta's scheduler executes them at schedule time, even while paused, and possibly before earlier-scheduled robot commands. So a fleet-wide queue would always be empty.
-            * I think this is actually poor design in Aceta, so we may fix it at some point, but not today.
+        * Aceta already has queues much like this internally; the big change is making them synchronized to clients. This means that the HTTP and RT protocols will share queues.
+        * There's also a pair of queues for the fleet as a whole (cmds with no robot ID, e.g. ADD_ROBOT, ADD_LABWARE). 
+            * Currently, Aceta's scheduler executes them at schedule time, even while paused, and possibly before earlier-scheduled robot commands. So the fleet-wide to-be-executed queue will always be empty. I think this is poor design in Aceta, so we may fix it at some point, but not today.
+    * Always refer to commands by ID, not place in queue.
+    * The finished-executing queues also store when each command finished.
+    * Queues for robots get created when we create the robot. Queues for integrated devices get created when we first run a command with `module_id = [that device ID]`. This is how the servicer does it, so we'll mimic that.
     * We keep them in sync with a custom `sync-deque` package. It also uses socket.io under the hood, but apart from opening and closing connections, that should never matter from the user's PoV. Keep the complexity contained!
         * It does not share a socket.io connection with the other messages. Easier to think about.
         * Because commands have unique ID's, we can e.g. be a little casual about double-appends, and make them idempotent.
         * Maybe: send a hash of the queue along with every command. If the hash doesn't match, the server rejects the command, since the client presumably has an out-of-date copy of the queue, and might be wrong about state.
-    * The finished-executing queues also store when each command finished.
     * Clients can:
-        * Append to a queue.
         * Remove all pending instructions from all queues.
             * Doing more complex mutation of the queues is surprisingly hard. For example, the server has to store a single ordered list of the instructions in order to know in what order to re-validate them. Also, what happens if you delete one half of a `sync_group`? You're not allowed to reuse command ID's.
             * So, if you wanna remove just some commands, then wipe everything and re-append a subset.
             * I think for now we should disallow removing CREATE_* and ADD_*. (And REGISTER_?) They act when scheduled, so you can't undo them. At some point, they should act when executed as usual, instead of when scheduled, and we can allow removing them.
+        * Append to a queue.
+            * This is an atomic transaction, which either succeeds or fails.
+                * Again, except for CREATE_ and ADD_. Instead, raise Exception("we don't handle this yet, please restart the servicer").
     * When you append to a queue, the servicer validates and schedules the commands, using existing code.
         * If validation fails, the command doesn't get appended.
         * This supports current use-cases: just queue the whole .tc file before starting.
@@ -87,6 +89,7 @@ Sketch:
         * See "Locking" in https://app.notion.com/p/TCode-Service-v2-Sketch-402fdaf821118051b23bc28f6d2b884f . I think it _mostly_ but not _totally_ still applies.
         * Unpausing also requires the lock, probably. Pausing does not. I'll have to think about error recovery.
     * You can (un)pause execution of tcode with requests. While paused, you can also cancel the currently-running command, which basically does the same thing as if the server had hit an error mid-command.
+        * The cancel takes effect at the next pause gate, or in a few other spots maybe. Not instant (yet).
     * While execution is unpaused, the servicer iterates:
         * Send EVT_TCODE_STARTED(ID of next instruction).
         * Try to execute it. Wait for it to finish or fail.
@@ -115,8 +118,9 @@ Third step (done):
 
 Fourth step (in progress):
 * New TCode queues. The ability to validate, schedule, and run TCode using only socket.io. Also pause and unpause.
-* Currently, we have one copy of state that's "at" the end of the queue. We should now store two: one with every scheduled command, and one with only commands finished so far. That way, wiping queued commands is just resetting one to the other.
+* Currently, we have one copy of state that's "at" the end of the queue. We should now store two: one with every scheduled command, and one with only commands finished so far. That way, wiping queued commands is just resetting one to the other, modulo the currently-running command.
 * Also, when a client sends a chunk of tcode, copy, edit, and swap on commit, so it's atomic if it fails.
+    * Except CREATE_ and ADD_, which we don't try to undo.
 * Add REQs to clear the state between runs, equivalent to clear_schedule, clear_labware, clear_tcode_resolution, clear_tf_tree_history, discover_fleet.
     * Currently I think there's no way to clear resolved tools. Probably want to add that.
 * Add the ability to cancel the currently-running tcode command.
