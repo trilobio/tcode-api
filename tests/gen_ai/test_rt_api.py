@@ -10,6 +10,7 @@ import pydantic
 
 from tcode_api.error import ExecutionCode
 from tcode_api.rt_api import (
+    EVT_FAKE_TOOL_ERROR,
     EVT_FTS,
     EVT_JOINT_POSITIONS,
     EVT_RUN_STATE,
@@ -48,6 +49,7 @@ class TestRTMessage(unittest.TestCase):
                 robot_serial="T0001",
                 tcode_command_id="abc",
             ),
+            EVT_FAKE_TOOL_ERROR(robot_serial="T0001", tcode_command_id="abc", is_error=True),
             EVT_SILA_RESPONSE(
                 address="localhost",
                 port=50052,

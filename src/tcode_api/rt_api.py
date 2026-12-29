@@ -103,6 +103,7 @@ EventType = Literal[
     "EVT_TCODE_EXECUTED",
     "EVT_RUN_STATE",
     "EVT_SERVER_ERROR",
+    "EVT_FAKE_TOOL_ERROR",
     "EVT_SILA_RESPONSE",
 ]
 
@@ -428,6 +429,21 @@ class EVT_SERVER_ERROR(_BaseRTMessage):
     tcode_command_id: CommandID | None = Field(description="The command that was running, if any.")
 
 
+class EVT_FAKE_TOOL_ERROR(_BaseRTMessage):
+    """A made-up tool check, for testing clients' logic before there's hardware for the real thing.
+
+    Stands in for e.g. a pipette's fluid detection. Doesn't pause the fleet, even if is_error, since
+    it represents a sensor reading that needs interpretation.
+    """
+
+    type: Literal["EVT_FAKE_TOOL_ERROR"] = "EVT_FAKE_TOOL_ERROR"
+    robot_serial: str
+    tcode_command_id: CommandID | None = Field(
+        description="The command that the check is about, if any."
+    )
+    is_error: bool = Field(description="False if the check passed.")
+
+
 class EVT_SILA_RESPONSE(_BaseSilaMessage):
     """What a SiLA server answered to a SILA_COMMAND or SILA_PROPERTY TCode command.
 
@@ -558,6 +574,7 @@ RTMessage = Annotated[
     | EVT_TCODE_EXECUTED
     | EVT_RUN_STATE
     | EVT_SERVER_ERROR
+    | EVT_FAKE_TOOL_ERROR
     | EVT_SILA_RESPONSE
     | EVT_SILA_INFO
     | EVT_SILA_INTERMEDIATE
