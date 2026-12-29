@@ -73,12 +73,20 @@ Sketch:
         * Maybe: send a hash of the queue along with every command. If the hash doesn't match, the server rejects the command, since the client presumably has an out-of-date copy of the queue, and might be wrong about state.
     * Clients can:
         * Remove all pending instructions from all queues.
-            * Doing more complex mutation of the queues is surprisingly hard. For example, the server has to store a single ordered list of the instructions in order to know in what order to re-validate them. Also, what happens if you delete one half of a `sync_group`? You're not allowed to reuse command ID's.
+            * Doing more complex mutation of the queues is surprisingly hard. For example, the server has to store a single ordered list of the instructions in order to know in what order to re-validate them. Also, what happens if you delete one half of a `sync_group`?
             * So, if you wanna remove just some commands, then wipe everything and re-append a subset.
             * I think for now we should disallow removing CREATE_* and ADD_*. (And REGISTER_?) They act when scheduled, so you can't undo them. At some point, they should act when executed as usual, instead of when scheduled, and we can allow removing them.
         * Append to a queue.
             * This is an atomic transaction, which either succeeds or fails.
                 * Again, except for CREATE_ and ADD_. Instead, raise Exception("we don't handle this yet, please restart the servicer").
+        * Reset the servicer.
+            * Clears queues and history.
+                * You can re-use command ID's after resetting the servicer.
+            * Clears resolution state / the mapping between ID's and hardware.
+                * This is the only way to undo `CREATE_*` and `ADD_*`.
+            * Clears the deck.
+            * Clears transform-tree history.
+            * This is currently implemented as a group of five separate requests.
     * When you append to a queue, the servicer validates and schedules the commands, using existing code.
         * If validation fails, the command doesn't get appended.
         * This supports current use-cases: just queue the whole .tc file before starting.
