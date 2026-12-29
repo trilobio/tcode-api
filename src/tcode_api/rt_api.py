@@ -388,6 +388,15 @@ class EVT_TCODE_EXECUTED(_BaseRTMessage):
     deque_seq: int = Field(description="The TCode queues' seq just after it finished or stopped.")
 
 
+# Why the whole fleet is paused:
+# * requested: a client paused it, or nobody has unpaused it yet.
+# * queue_empty: there's nothing left to run.
+# * pause_command: a PAUSE command, on every robot that still has something to run.
+# * error: a command failed, or the servicer did.
+# * cancelled: a command was cancelled, but someone had unpaused before it stopped.
+PauseReason = Literal["requested", "queue_empty", "pause_command", "error", "cancelled"]
+
+
 class EVT_RUN_STATE(_BaseRTMessage):
     """The servicer paused or unpaused. Also sent right after subscribing, with the current state."""
 
@@ -396,6 +405,16 @@ class EVT_RUN_STATE(_BaseRTMessage):
     devices_running: dict[str, bool] = Field(
         description="By TCode robot or module ID. A device can be paused on its own, e.g. by a "
         "PAUSE command. Only includes devices that have been given a command."
+    )
+    reason: PauseReason | None = Field(
+        description="Why the whole fleet is paused, or None if it isn't."
+    )
+    error: str | None = Field(
+        default=None, description="What went wrong, and in which command, if reason is 'error'."
+    )
+    deque_seq: int = Field(
+        description="The TCode queues' seq when this happened. By then, whatever command caused it "
+        "has finished or stopped, though others may be paused partway."
     )
 
 

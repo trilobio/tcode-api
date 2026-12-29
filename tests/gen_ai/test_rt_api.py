@@ -12,6 +12,7 @@ from tcode_api.error import ExecutionCode
 from tcode_api.rt_api import (
     EVT_FTS,
     EVT_JOINT_POSITIONS,
+    EVT_RUN_STATE,
     EVT_SERVER_ERROR,
     EVT_SILA_INFO,
     EVT_SILA_RESPONSE,
@@ -37,6 +38,9 @@ class TestRTMessage(unittest.TestCase):
             ),
             EVT_TCODE_EXECUTED(
                 tcode_command_id="abc", robot_serial="T0001", ok=False, error="oops", deque_seq=4
+            ),
+            EVT_RUN_STATE(
+                running=False, devices_running={"r": True}, reason="error", error="x", deque_seq=5
             ),
             EVT_SERVER_ERROR(
                 code=ExecutionCode.ROBOT_ESTOPPED,
