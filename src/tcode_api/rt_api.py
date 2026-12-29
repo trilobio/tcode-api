@@ -162,11 +162,11 @@ class REQ_UNPAUSE_TCODE(BaseRTRequest[RESP_UNPAUSE_TCODE]):
     """Unpause the whole fleet. Fails if another client holds any robot's lock."""
 
     type: Literal["REQ_UNPAUSE_TCODE"] = "REQ_UNPAUSE_TCODE"
-    pause_when_empty: bool = Field(
+    pause_when_empty: bool | None = Field(
         default=True,
         description="Pause each robot once its queue is empty, and the fleet once they all are. If "
         "False, commands run as soon as they're queued, and the servicer keeps the robots' locks, "
-        "until something pauses it.",
+        "until something pauses it. If None, keep the current setting.",
     )
     expect_state: ExpectDequeState | None = None
 
