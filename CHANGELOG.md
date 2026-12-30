@@ -30,7 +30,7 @@ Format: [Semantic Versioning](https://semver.org)
 
 ---
 
-## [1.56.0]
+## [1.57.0]
 ### Added
 - `command_id`, `depends_on`, and `sync_group` are now part of a TCode command.
     - I decided to change `TCodeCommandV1`, rather than adding `TCodeCommandV2` and also
@@ -51,6 +51,12 @@ Format: [Semantic Versioning](https://semver.org)
 ### Deprecated
 - `command_id`, `depends_on`, and `sync_group` on `ScheduleCommandRequest`. They're now optional, and
   if set, they override the ones on the command.
+
+---
+
+## [1.56.0]
+### Removed
+- `SEND_WEBHOOK.ignore_external_error` never did anything, so remove it. Bump `SEND_WEBHOOK` to v3.
 
 ---
 

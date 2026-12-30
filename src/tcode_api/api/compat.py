@@ -215,6 +215,9 @@ tcode_api_compat_context = CompatContext(
                 "REMOVE_LABWARE_LID": 3,
             },
             "v1.56.0": {
+                "SEND_WEBHOOK": 3,
+            },
+            "v1.57.0": {
                 "SILA_COMMAND": 1,
                 "SILA_PROPERTY": 1,
                 "SILA_WAIT": 1,
