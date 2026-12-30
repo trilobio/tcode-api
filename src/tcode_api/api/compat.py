@@ -214,6 +214,9 @@ tcode_api_compat_context = CompatContext(
                 "REGISTER_MODULE": 2,
                 "REMOVE_LABWARE_LID": 3,
             },
+            "v1.56.0": {
+                "SEND_WEBHOOK": 3,
+            },
         },
         migrations={
             "v1.37.0": {

@@ -19,6 +19,18 @@ def migrate_v1_to_v2(data: RawData) -> RawData:
     return retval
 
 
+def migrate_v2_to_v3(data: RawData) -> RawData:
+    """Migrate a SEND_WEBHOOK command from schema version 2 to 3.
+
+    v3 removes ``ignore_external_error``, which never did anything.
+    """
+    retval = {**data}
+    retval.pop("ignore_external_error", None)
+    retval["schema_version"] = 3
+    return retval
+
+
 MIGRATORS: dict[int, Migrator] = {
     2: migrate_v1_to_v2,
+    3: migrate_v2_to_v3,
 }

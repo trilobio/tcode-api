@@ -173,7 +173,7 @@ class TestSendWebhookV1ToV2Migration(unittest.TestCase):
             "pause_execution": False,
             "url": "https://example.invalid/hook",
         }
-        migrated = migrate_data_to_latest(data=data, schema_name="SEND_WEBHOOK")
+        migrated = migrate_data_to_version(data, 2, schema_name="SEND_WEBHOOK")
         self.assertEqual(migrated["schema_version"], 2)
         self.assertEqual(migrated["module_id"], "magdeck-1")
         self.assertEqual(migrated["url"], "https://example.invalid/hook")

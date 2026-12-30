@@ -5,6 +5,12 @@ Format: [Semantic Versioning](https://semver.org)
 
 ---
 
+## [1.56.0]
+### Removed
+- `SEND_WEBHOOK.ignore_external_error` never did anything, so remove it. Bump `SEND_WEBHOOK` to v3.
+
+---
+
 ## [1.55.0]
 ### Removed
 - **Breaking:** `LocationRelativeToWorld`. A fleet's transform tree has a root per frame, so
