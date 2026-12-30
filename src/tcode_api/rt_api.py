@@ -182,7 +182,8 @@ class REQ_CANCEL_TCODE(BaseRTRequest[RESP_CANCEL_TCODE]):
     An ok response only means that we'll try. The command stops where it would next pause, or
     finishes, if it has no more such places. Either way, there's an EVT_TCODE_EXECUTED. If it was
     cancelled, it stays at the head of its queue, as if it had failed, so unpausing runs it again,
-    from its start. Clear the queues to prevent that.
+    from its start. Clear the queues to prevent that. (A SILA_COMMAND that was already sent fails
+    instead of running again.)
     """
 
     type: Literal["REQ_CANCEL_TCODE"] = "REQ_CANCEL_TCODE"

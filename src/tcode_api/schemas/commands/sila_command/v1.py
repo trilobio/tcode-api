@@ -18,8 +18,10 @@ class SILA_COMMAND(BaseTCodeCommandV1):
     An unobservable command is finished when the SiLA server responds. An observable one is
     finished as soon as it has started; use :class:``SILA_WAIT`` to wait for the rest.
 
-    If this fails, the SiLA server may have run the command anyway, e.g. if it timed out. As with
-    any TCode command, resuming runs it again; to avoid that, clear the schedule first.
+    If this fails, the SiLA server may have run the command anyway, e.g. if it timed out. So,
+    unlike other TCode commands, resuming doesn't run it again if it was already sent; it fails
+    instead, even if ``ignore_external_error`` is set. To continue, clear the schedule, and then
+    reschedule this command if you do want to send it again.
 
     :raises ValidatorError: ``ValidatorErrorCode.ID_NOT_FOUND`` if ``module_id`` was not
         registered by an earlier ``REGISTER_MODULE``.
