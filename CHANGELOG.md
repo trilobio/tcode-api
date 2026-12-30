@@ -7,7 +7,7 @@ Format: [Semantic Versioning](https://semver.org)
 
 ## [1.56.0]
 ### Removed
-- `SEND_WEBHOOK` v3 removes `ignore_external_error`, which never did anything. Migrating drops it.
+- `SEND_WEBHOOK.ignore_external_error` never did anything, so remove it. Bump `SEND_WEBHOOK` to v3.
 
 ---
 
