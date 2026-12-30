@@ -1,6 +1,6 @@
 """CLI tool to validate TCode in a .tc file.
 
-Does not migrate before validating, so you might get false positives on an old .tc file.
+.. warning:: Does not migrate before validating, so you might get false positives on old .tc files.
 """
 
 import pathlib
