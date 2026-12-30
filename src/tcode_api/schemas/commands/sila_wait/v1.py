@@ -16,7 +16,7 @@ class SILA_WAIT(BaseTCodeCommandV1):
     """Wait until an observable SiLA command has finished.
 
     The SILA_COMMAND must have run already, so if it's in another module's queue, use
-    ``depends_on``. Fails if the SiLA command did, unless that had ``ignore_external_error`` set.
+    ``depends_on``. Fails if the SiLA command did, unless that had ``proceed_despite_error`` set.
     Never times out.
 
     :raises ValidatorError: ``ValidatorErrorCode.ID_NOT_FOUND`` if ``module_id`` was not

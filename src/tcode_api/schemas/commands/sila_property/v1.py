@@ -41,7 +41,9 @@ class SILA_PROPERTY(BaseTCodeCommandV1):
 
     property: str = Field(description="Identifier of the SiLA property.")
 
-    ignore_external_error: bool = Field(
+    proceed_despite_error: bool = Field(
         default=False,
-        description="Whether to carry on if the property can't be read.",
+        description=(
+            "Whether to carry on if the property can't be read. The EVT_SILA_RESPONSE still says so."
+        ),
     )

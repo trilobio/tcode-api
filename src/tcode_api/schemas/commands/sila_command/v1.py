@@ -20,7 +20,7 @@ class SILA_COMMAND(BaseTCodeCommandV1):
 
     If this fails, the SiLA server may have run the command anyway, e.g. if it timed out. So,
     unlike other TCode commands, resuming doesn't run it again if it was already sent; it fails
-    instead, even if ``ignore_external_error`` is set. To continue, clear the schedule, and then
+    instead, even if ``proceed_despite_error`` is set. To continue, clear the schedule, and then
     reschedule this command if you do want to send it again.
 
     :raises ValidatorError: ``ValidatorErrorCode.ID_NOT_FOUND`` if ``module_id`` was not
@@ -60,7 +60,10 @@ class SILA_COMMAND(BaseTCodeCommandV1):
         ),
     )
 
-    ignore_external_error: bool = Field(
+    proceed_despite_error: bool = Field(
         default=False,
-        description="Whether to carry on if the SiLA command fails, now or by the time of a SILA_WAIT.",
+        description=(
+            "Whether to carry on if the SiLA command fails, now or by the time of a SILA_WAIT. "
+            "If it fails now, the EVT_SILA_RESPONSE still says so."
+        ),
     )
