@@ -16,6 +16,13 @@ Mock mode:
 * By default, every SiLA command gets a response with no data, and a `mock=True` flag. The script can do with that what it wants.
 * User can write a dummy SiLA server if they want to, and requests will automatically get sent to it when in mock mode. (Lower priority.)
 
+Don't re-send SiLA commands by accident.
+* If we are partway through a command when execution is cancelled, the command stays in the queue. If you then unpause, it gets executed again. (This does not apply to pausing.) If a SiLA command fails, or someone cancels for whatever reason, we don't want to _automatically_ run it again when they resume.
+* So, we keep a list of the _TCode command IDs_ of all SILA_COMMAND tcode commands that we've run. If we try to execute one that we've already executed, fail instead. The IDs get removed from the list when the commands are removed from history or the queue. So, if you do want to run a cmd again, you can wipe the queue and then re-schedule everything. If this isn't ergonomic, we could add a manual REQ_SILA_UNMARK_AS_RUN or something.
+* Arguably this is a special case of a broader problem, which is suboptimal state management. But I don't wanna just say "we'll get to it when we get to the rest of state mgmt".
+* Potential pitfall: if someone wipes and re-schedules the whole queue for different reasons, e.g. after the failure they decided to remove some other unrelated command, the TCode command _will_ get rerun.
+* Tbh, I'm not sure what the ideal UX is here. Might have to wait for real-world use-cases.
+
 Datatypes:
 * SiLA datatypes are represented as Pydantic JsonValue, except in cases where we know the datatype at writing-schema-time, which is almost none.
 * Represent stuff in JSON; see _BaseSilaMessage. Whenever you're sending a SiLA datatype, have an optional `data_type` field, so the sender can specify if it's ambiguous (e.g. float("nan") vs. "nan", or Any).

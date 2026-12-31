@@ -64,6 +64,7 @@ Sketch:
         * Aceta already has queues much like this internally; the big change is making them synchronized to clients. This means that the HTTP and RT protocols will share queues.
         * There's also a pair of queues for the fleet as a whole (cmds with no robot ID, e.g. ADD_ROBOT, ADD_LABWARE). 
             * Currently, Aceta's scheduler executes them at schedule time, even while paused, and possibly before earlier-scheduled robot commands. So the fleet-wide to-be-executed queue will always be empty. I think this is poor design in Aceta, so we may fix it at some point, but not today.
+    * Entries also have indices that derive from when they were scheduled, making it possible to re-interleave the many queues back into one, if need be.
     * Always refer to commands by ID, not place in queue.
     * The finished-executing queues also store when each command finished.
     * Queues for robots get created when we create the robot. Queues for integrated devices get created when we first run a command with `module_id = [that device ID]`. This is how the servicer does it, so we'll mimic that.
@@ -79,6 +80,11 @@ Sketch:
         * Append to a queue.
             * This is an atomic transaction, which either succeeds or fails.
                 * Again, except for CREATE_ and ADD_. Instead, raise Exception("we don't handle this yet, please restart the servicer").
+        * Mutate more generally (insert and remove from anywhere), but kind of at their own risk.
+            * It's decently likely that you hit a weird validation error if you're not careful.
+            * Internally, the server re-validates and re-schedules all following commands.
+            * This is mostly intended for recovery situations, but I can imagine it also being useful for e.g. retrying a pickup that failed.
+            * Maybe only allowed while paused.
         * Reset the servicer.
             * Clears queues and history.
                 * You can re-use command ID's after resetting the servicer.
@@ -92,6 +98,12 @@ Sketch:
         * This supports current use-cases: just queue the whole .tc file before starting.
         * This supports frequent branching: you can queue one or two instructions at a time, while the servicer is running.
         * Also supports validating long chunks of TCode that _might_ branch but probably won't, e.g. a hundred pipette operations each of which has a 1/1000 chance of failing.  The client (e.g. customer-written Python script) is watching the EVT_BAROMETER stream, and if it looks wrong, it pauses the servicer, clears the queue, adds some recovery instructions, and unpauses.
+    * New TCode command VALIDATION_BARRIER prevents validating and scheduling after it.
+        * Use case: fiddling around with robots while a long protocol is paused. Don't want to have to wipe the queue, but also don't want to have to make sure the state is valid at every moment during the fiddling.
+        * You're supposed to remove it before continuing. Removing it is basically equivalent to validating and scheduling the whole rest of the queue.
+        * If the servicer tries to actually execute a VALIDATION_BARRIER, it cancels itself, and the cmd stays at the head of the queue.
+        * We kindly ask and/or require that clients schedule one for every queue, all `sync_group`ed together.
+        * It's not obvious what happens if you schedule an ADD_LABWARE or something after a VALIDATION_BARRIER. Don't do that, at least until we fix the whole "they execute when resolved" thing.
     * Synchronizing btwn robots is achieved with `depends_on` / `sync_group`, as it is now.
     * For now, have one global lock for editing any of them. Theoretically we could break them up and/or use the robot locks for this later.
         * See "Locking" in https://app.notion.com/p/TCode-Service-v2-Sketch-402fdaf821118051b23bc28f6d2b884f . I think it _mostly_ but not _totally_ still applies.
