@@ -40,6 +40,7 @@ from .sila_property.latest import SILA_PROPERTY
 from .sila_wait.latest import SILA_WAIT
 from .swap_to_tool.latest import SWAP_TO_TOOL
 from .union import TCode
+from .validation_barrier.latest import VALIDATION_BARRIER
 from .wait.latest import WAIT
 
 __all__ = [
@@ -78,6 +79,7 @@ __all__ = [
     "SILA_PROPERTY",
     "SILA_WAIT",
     "SWAP_TO_TOOL",
+    "VALIDATION_BARRIER",
     "WAIT",
     "TCode",
 ]

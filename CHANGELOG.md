@@ -13,6 +13,7 @@ Format: [Semantic Versioning](https://semver.org)
   `EVT_SERVER_ERROR`.
 - `SILA_COMMAND`, `SILA_PROPERTY`, and `SILA_WAIT`: talk to SiLA 2 servers from a module's queue (see
   `sila_passthrough_design_sketch.md`).
+- `VALIDATION_BARRIER`: put off validating the commands after it until it runs.
 - `tcode_api.rt_api`: `*_SILA_*` messages, for getting data back from those commands.
 - `tcode_api.rt_api`: requests to pause, unpause, and cancel TCode, and to reset the servicer between
   runs; and `EVT_RUN_STATE`, which also says why the fleet paused. The TCode queues themselves are mirrored by `sync-deque`.

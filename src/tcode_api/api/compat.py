@@ -221,6 +221,7 @@ tcode_api_compat_context = CompatContext(
                 "SILA_COMMAND": 1,
                 "SILA_PROPERTY": 1,
                 "SILA_WAIT": 1,
+                "VALIDATION_BARRIER": 1,
             },
         },
         migrations={

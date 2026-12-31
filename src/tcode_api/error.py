@@ -105,6 +105,9 @@ class ValidatorErrorCode(enum.StrEnum):
     #: ex. ADD_PIPETTE_TIP_GROUP with descriptor=None and pipette_tip_locations=[]
     INVALID_EITHER_OR_PARAMETERS = "invalid_either_or_parameters"
 
+    #: Returned when a VALIDATION_BARRIER's sync_group doesn't have one for every robot and module.
+    INVALID_SYNC_GROUP = "invalid_sync_group"
+
     #: Returned when a LabwareDescriptor has an internal inconsistency.
     #: ex. CREATE_LABWARE with a PipetteTipBoxDescriptor whose grid dimensions don't match the
     #:    pipette_tip_layout dimensions.

@@ -53,6 +53,7 @@ from .sila_command.latest import SILA_COMMAND
 from .sila_property.latest import SILA_PROPERTY
 from .sila_wait.latest import SILA_WAIT
 from .swap_to_tool.latest import SWAP_TO_TOOL
+from .validation_barrier.latest import VALIDATION_BARRIER
 from .wait.latest import WAIT
 
 TCode = Annotated[
@@ -91,6 +92,7 @@ TCode = Annotated[
     | SILA_COMMAND
     | SILA_PROPERTY
     | SILA_WAIT
+    | VALIDATION_BARRIER
     | WAIT,
     Field(discriminator="type", description="Union type of all valid TCode commands."),
 ]

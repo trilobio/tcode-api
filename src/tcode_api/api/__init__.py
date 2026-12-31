@@ -43,6 +43,7 @@ from ..schemas.commands import (
     SILA_PROPERTY,
     SILA_WAIT,
     SWAP_TO_TOOL,
+    VALIDATION_BARRIER,
     WAIT,
     TCode,
 )
@@ -161,6 +162,7 @@ __all__ = [
     "SILA_PROPERTY",
     "SILA_WAIT",
     "SWAP_TO_TOOL",
+    "VALIDATION_BARRIER",
     "WAIT",
     "AxisAlignedRectangleDescription",
     "AxisAlignedRectangleDescriptor",
