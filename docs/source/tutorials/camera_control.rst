@@ -44,9 +44,8 @@ Things to know:
 - **Check your failure handling.** With ``pause_execution=True`` a failed call
   fails the command — and a successful one *pauses* the run until resumed, so
   reserve it for wait-for-operator flows. With ``pause_execution=False`` the
-  script keeps running regardless of the call's outcome; as of this writing the
-  executor does not act on ``ignore_external_error``, so don't rely on that flag
-  to surface camera errors.
+  script keeps running regardless of the call's outcome, so don't rely on it to
+  surface camera errors.
 
 Exploring the APIs
 ------------------
