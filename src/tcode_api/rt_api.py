@@ -395,7 +395,8 @@ class EVT_TCODE_EXECUTED(_BaseRTMessage):
 # * queue_empty: there's nothing left to run.
 # * pause_command: a PAUSE command, on every robot that still has something to run.
 # * error: a command failed, or the servicer did.
-# * cancelled: a command was cancelled, but someone had unpaused before it stopped.
+# * cancelled: a command was cancelled, but someone had unpaused before it stopped. Or, a
+#   VALIDATION_BARRIER was reached.
 PauseReason = Literal["requested", "queue_empty", "pause_command", "error", "cancelled"]
 
 
