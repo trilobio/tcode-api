@@ -1,5 +1,7 @@
 """Shared types used across TCode API schemas."""
 
+import base64
+import uuid
 from typing import Annotated, TypeAlias
 
 from pydantic import Field
@@ -33,6 +35,14 @@ def identity_transform() -> Matrix:
         [0.0, 0.0, 1.0, 0.0],
         [0.0, 0.0, 0.0, 1.0],
     ]
+
+
+def generate_id() -> str:
+    """Generate a UUIDv4 and pack as a URL-safe base64 encoded string.
+
+    :return: generated string. This string contains 122 bits of entropy, equivalent to UUIDv4
+    """
+    return base64.urlsafe_b64encode(uuid.uuid4().bytes)[:-2].decode("utf-8")
 
 
 CommandID: TypeAlias = str  # Identifier specifically for TCode command

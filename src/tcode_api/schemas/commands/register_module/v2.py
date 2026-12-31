@@ -42,8 +42,7 @@ class REGISTER_MODULE(BaseTCodeCommandV1):
     A module is a deck-side device that both holds labware at an offset pose and accepts
     commands of its own. Registering it gives it an execution queue, so work addressed to the
     module is ordered against the module's other work rather than against a robot's. Use
-    ``depends_on`` and ``sync_group`` on the schedule envelope to order module work against
-    robot motion.
+    ``depends_on`` and ``sync_group`` to order module work against robot motion.
 
     No resolution takes place. Unlike ``ADD_ROBOT`` or ``ADD_LABWARE``, nothing on the fleet is
     searched: the description fully specifies the module, and the id is bound to it directly.

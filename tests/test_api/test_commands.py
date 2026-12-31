@@ -101,20 +101,20 @@ class TestTCodeEndpoints(unittest.TestCase):
 class TestScheduleCommandRequestSyncFields(unittest.TestCase):
     """Tests for envelope-level depends_on/sync_group on ScheduleCommandRequest.
 
-    These coordination fields live on the schedule envelope, not on the TCode command itself,
-    because they reference envelope-level CommandIDs and are only meaningful to the scheduler.
+    These are deprecated in favor of the fields on the command, but still work.
     """
 
     def _make_command(self) -> dict:
         return tc.COMMENT(type="COMMENT", text="hello").model_dump()
 
     def test_defaults_are_empty_lists(self) -> None:
-        """A request without sync fields has empty defaults."""
+        """A request without sync fields leaves the command's empty defaults."""
         from tcode_api.servicer.servicer_api import ScheduleCommandRequest  # noqa: PLC0415
 
         req = ScheduleCommandRequest(command_id="cmd-1", command=self._make_command())
-        self.assertEqual(req.depends_on, [])
-        self.assertEqual(req.sync_group, [])
+        self.assertEqual(req.command["command_id"], "cmd-1")
+        self.assertEqual(req.command["depends_on"], [])
+        self.assertEqual(req.command["sync_group"], [])
 
     def test_sync_fields_round_trip(self) -> None:
         """Populated sync fields survive serialize -> deserialize."""
@@ -162,7 +162,7 @@ class TestScheduleCommandRequestSyncFields(unittest.TestCase):
             ]
         )
         restored = ScheduleCommandsRequest.model_validate_json(bulk.model_dump_json())
-        self.assertEqual(restored.commands[0].depends_on, [])
+        self.assertEqual(restored.commands[0].command["depends_on"], [])
         self.assertEqual(restored.commands[1].depends_on, ["a"])
 
 
@@ -325,5 +325,5 @@ class TestSendWebhookTargetsModule(unittest.TestCase):
 
     def test_carries_no_robot_id(self) -> None:
         """A webhook does not occupy a robot; ordering against robot work is the
-        schedule envelope's job via depends_on / sync_group."""
+        scheduler's job via depends_on / sync_group."""
         self.assertNotIn("robot_id", tc.SEND_WEBHOOK.model_fields)
