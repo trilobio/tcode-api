@@ -49,6 +49,20 @@ def _make_schedule_request(command: tc.TCode) -> ScheduleCommandRequest:
     )
 
 
+def _translate_ids(
+    num_commands_with_id: Counter[CommandID],
+    translation: dict[CommandID, CommandID],
+    ids: list[CommandID],
+) -> list[CommandID]:
+    """Helper for _with_fresh_command_ids. Translate a reference (depends_on or similar) to the
+    corresponding new ID."""
+    for id in ids:
+        count = num_commands_with_id[id]
+        if count != 1:
+            raise ValueError(f"Expected one command with ID {id}, found {count}")
+    return [translation[id] for id in ids]
+
+
 def _with_fresh_command_ids(commands: Sequence[tc.TCode]) -> list[tc.TCode]:
     """Give a list of commands fresh ID's. Also updates references to each other (depends_on, etc.).
 
@@ -61,25 +75,18 @@ def _with_fresh_command_ids(commands: Sequence[tc.TCode]) -> list[tc.TCode]:
     """
     new_ids = [generate_id() for _ in commands]
     # Track how many commands use each ID, so we can fail if there are duplicates and something
-    # referes to the ID.
+    # refers to the ID.
     num_commands_with_id = Counter(command.command_id for command in commands)
     translation = {c.command_id: new_id for c, new_id in zip(commands, new_ids, strict=True)}
 
-    def translate(ids: list[CommandID]) -> list[CommandID]:
-        """Translate a reference (depends_on or similar) to the corresponding new ID."""
-        for id in ids:
-            count = num_commands_with_id[id]
-            if count != 1:
-                raise ValueError(f"Expected one command with ID {id}, found {count}")
-        return [translation[id] for id in ids]
-
     # If you add another field that refers to a command ID, translate it here too.
+
     return [
         command.model_copy(
             update={
                 "command_id": new_id,
-                "depends_on": translate(command.depends_on),
-                "sync_group": translate(command.sync_group),
+                "depends_on": _translate_ids(num_commands_with_id, translation, command.depends_on),
+                "sync_group": _translate_ids(num_commands_with_id, translation, command.sync_group),
             }
         )
         for command, new_id in zip(commands, new_ids, strict=True)
